@@ -6,4 +6,16 @@ serta panel admin untuk katalog dan daftar overdue.
 
 Spesifikasi produk: [docs/PRD.md](docs/PRD.md)
 
-Status: fondasi awal (PRD selesai, scaffold menyusul).
+Status: fondasi awal — scaffold client/server dan health check selesai.
+
+## Menjalankan
+
+Persyaratan: Node.js 24.
+
+```bash
+npm install
+npm run dev        # client (:5173) + server (:4000) sekaligus
+npm run build      # build server lalu client
+```
+
+Client mem-proxy `/api` ke server lokal, jadi health check tampil di halaman utama.
