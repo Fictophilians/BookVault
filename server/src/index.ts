@@ -6,12 +6,12 @@ const port = Number(process.env.PORT ?? 4000);
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "perpustakaan-mini" });
+  res.json({ ok: true, service: "bookvault" });
 });
 
 if (process.env.NODE_ENV !== "test") {
   app.listen(port, () => {
-    console.log(`perpustakaan-mini server listening on http://localhost:${port}`);
+    console.log(`bookvault server listening on http://localhost:${port}`);
   });
 }
 

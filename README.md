@@ -1,4 +1,4 @@
-# PerpustakaanMini
+# BookVault
 
 Aplikasi web full-stack untuk pencatatan peminjaman buku perpustakaan sekolah:
 katalog yang bisa dicari, peminjaman per pengguna dengan tenggat dan denda,

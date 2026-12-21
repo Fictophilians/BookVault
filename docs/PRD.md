@@ -1,8 +1,8 @@
-# PRD — PerpustakaanMini
+# PRD — BookVault
 
 ## 1. Ringkasan
 
-PerpustakaanMini adalah aplikasi web full-stack untuk pencatatan peminjaman buku
+BookVault adalah aplikasi web full-stack untuk pencatatan peminjaman buku
 perpustakaan sekolah. Aplikasi ini menggantikan pencatatan manual (buku tulis / spreadsheet)
 yang lambat, rawan hilang, dan sulit ditelusuri, dengan katalog buku yang bisa dicari,
 peminjaman yang tercatat per pengguna, dan daftar keterlambatan yang jelas bagi petugas.
