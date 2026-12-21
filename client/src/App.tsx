@@ -24,7 +24,7 @@ export default function App() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-start justify-center px-4 py-16 sm:px-6">
       <p className="font-mono text-xs uppercase tracking-[0.08em] text-text-muted">GET /api/health</p>
-      <h1 className="mt-3 text-4xl font-bold tracking-tight">BookVault</h1>
+      <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight">BookVault</h1>
       <p className="mt-3 max-w-xl text-text-muted">
         Katalog buku dan peminjaman perpustakaan sekolah. Fondasi aplikasi sedang dibangun —
         katalog buku menyusul sebagai langkah berikutnya.
