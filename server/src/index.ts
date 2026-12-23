@@ -1,9 +1,16 @@
 import express from "express";
+import { createAuthRouter } from "./routes/auth.js";
 import { createBooksRouter } from "./routes/books.js";
 import { prismaBookRepo } from "./repos/books.js";
+import { prismaUserRepo } from "./repos/users.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
+
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET wajib diisi di production.");
+}
 
 app.use(express.json());
 
@@ -12,6 +19,10 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/books", createBooksRouter(prismaBookRepo));
+app.use(
+  "/api/auth",
+  createAuthRouter(prismaUserRepo, { jwtSecret: jwtSecret ?? "dev-only-secret-change-me" }),
+);
 
 app.use(
   (
