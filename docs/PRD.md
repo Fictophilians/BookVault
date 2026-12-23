@@ -7,6 +7,12 @@ perpustakaan sekolah. Aplikasi ini menggantikan pencatatan manual (buku tulis / 
 yang lambat, rawan hilang, dan sulit ditelusuri, dengan katalog buku yang bisa dicari,
 peminjaman yang tercatat per pengguna, dan daftar keterlambatan yang jelas bagi petugas.
 
+> **Amendemen platform (23 Des 2026):** client utama adalah aplikasi mobile **Flutter (Dart)**,
+> Android-first, mengikuti pola aplikasi FadeIn milik penulis. Backend Express + Prisma +
+> PostgreSQL tidak berubah. Client web React lama dipensiunkan setelah paritas katalog
+> tercapai, dan autentikasi mobile memakai JWT Bearer yang disimpan di secure storage
+> (bukan cookie session).
+
 ## 2. Persona Pengguna
 
 ### Siswa (Student)
@@ -46,7 +52,8 @@ peminjaman yang tercatat per pengguna, dan daftar keterlambatan yang jelas bagi 
 ## 5. Ruang Lingkup
 
 ### Termasuk (MVP)
-- Akun pengguna dengan login berbasis cookie session, role Student/Admin.
+- Client mobile Flutter (Android-first) yang berbicara ke API yang sama.
+- Akun pengguna dengan login JWT (token di secure storage), role Student/Admin.
 - Katalog buku yang bisa dicari (judul/penulis) dengan status ketersediaan salinan.
 - Peminjaman dan pengembalian buku dengan tenggat dan denda keterlambatan.
 - Panel admin: kelola buku & salinan, daftar semua pinjaman, daftar overdue.
