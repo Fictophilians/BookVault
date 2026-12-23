@@ -1,8 +1,8 @@
 import express from "express";
-import { createAuthRouter } from "./routes/auth.js";
-import { createBooksRouter } from "./routes/books.js";
-import { prismaBookRepo } from "./repos/books.js";
-import { prismaUserRepo } from "./repos/users.js";
+import { createAuthRouter } from "./routes/auth.ts";
+import { createBooksRouter } from "./routes/books.ts";
+import { prismaBookRepo } from "./repos/books.ts";
+import { prismaUserRepo } from "./repos/users.ts";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);

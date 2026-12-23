@@ -1,5 +1,5 @@
 import type { User } from "@prisma/client";
-import { prisma } from "../config/db.js";
+import { prisma } from "../config/db.ts";
 
 export interface NewUser {
   name: string;

@@ -1,5 +1,5 @@
-import { prisma } from "../config/db.js";
-import type { BookRepo } from "../routes/books.js";
+import { prisma } from "../config/db.ts";
+import type { BookRepo } from "../routes/books.ts";
 
 export const prismaBookRepo: BookRepo = {
   async listBooks(search: string) {

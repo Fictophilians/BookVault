@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { User } from "@prisma/client";
-import { hashPassword, verifyPassword } from "../lib/password.js";
-import { requireAuth, signAuthToken } from "../middleware/auth.js";
-import type { UserRepo } from "../repos/users.js";
+import { hashPassword, verifyPassword } from "../lib/password.ts";
+import { requireAuth, signAuthToken } from "../middleware/auth.ts";
+import type { UserRepo } from "../repos/users.ts";
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Nama wajib diisi."),
