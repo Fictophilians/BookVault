@@ -8,9 +8,12 @@ import "../theme.dart";
 import "../widgets/book_card.dart";
 
 class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key, this._fetcher});
+  const CatalogPage({super.key, this._fetcher, this.isLoggedIn = false, this.onLoginTap, this.onLogout});
 
   final BooksFetcher? _fetcher;
+  final bool isLoggedIn;
+  final VoidCallback? onLoginTap;
+  final VoidCallback? onLogout;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -156,9 +159,9 @@ class _CatalogPageState extends State<CatalogPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text("BookVault"),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
+        actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
             child: Center(
               child: Text(
                 "GET /api/books",
@@ -166,6 +169,18 @@ class _CatalogPageState extends State<CatalogPage> {
               ),
             ),
           ),
+          if (widget.isLoggedIn && widget.onLogout != null)
+            IconButton(
+              tooltip: "Keluar",
+              icon: const Icon(Icons.logout),
+              onPressed: widget.onLogout,
+            )
+          else if (!widget.isLoggedIn && widget.onLoginTap != null)
+            IconButton(
+              tooltip: "Masuk",
+              icon: const Icon(Icons.login),
+              onPressed: widget.onLoginTap,
+            ),
         ],
       ),
       body: SafeArea(

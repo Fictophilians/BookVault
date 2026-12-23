@@ -21,6 +21,35 @@ class ApiClient {
   final http.Client _client;
   final String _baseUrl;
 
+  Future<String> register(String name, String email, String password) {
+    return _auth("/api/auth/register", {
+      "name": name,
+      "email": email,
+      "password": password,
+    });
+  }
+
+  Future<String> login(String email, String password) {
+    return _auth("/api/auth/login", {"email": email, "password": password});
+  }
+
+  Future<String> _auth(String path, Map<String, String> body) async {
+    final response = await _client.post(
+      Uri.parse("$_baseUrl$path"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode(body),
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(decoded["error"]?.toString() ?? "Autentikasi gagal (${response.statusCode})");
+    }
+    final token = decoded["token"]?.toString();
+    if (token == null || token.isEmpty) {
+      throw ApiException("Token tidak diterima dari server.");
+    }
+    return token;
+  }
+
   Future<List<Book>> fetchBooks(String search) async {
     final trimmed = search.trim();
     final uri = Uri.parse("$_baseUrl/api/books").replace(
