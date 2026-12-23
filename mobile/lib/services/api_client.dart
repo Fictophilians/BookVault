@@ -3,6 +3,7 @@ import "dart:convert";
 import "package:http/http.dart" as http;
 
 import "../models/book.dart";
+import "../models/loan.dart";
 
 typedef BooksFetcher = Future<List<Book>> Function(String search);
 
@@ -48,6 +49,49 @@ class ApiClient {
       throw ApiException("Token tidak diterima dari server.");
     }
     return token;
+  }
+
+  Future<Loan> borrowBook(String token, String bookId) async {
+    final response = await _client.post(
+      Uri.parse("$_baseUrl/api/loans"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"bookId": bookId}),
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(decoded["error"]?.toString() ?? "Pinjam gagal (${response.statusCode})");
+    }
+    return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
+  }
+
+  Future<Loan> returnLoan(String token, String loanId) async {
+    final response = await _client.post(
+      Uri.parse("$_baseUrl/api/loans/$loanId/return"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(decoded["error"]?.toString() ?? "Pengembalian gagal (${response.statusCode})");
+    }
+    return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
+  }
+
+  Future<List<Loan>> fetchMyLoans(String token) async {
+    final response = await _client.get(
+      Uri.parse("$_baseUrl/api/loans/me"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw ApiException(decoded["error"]?.toString() ?? "Gagal memuat pinjaman (${response.statusCode})");
+    }
+    final rawLoans = decoded["loans"] as List<dynamic>? ?? const [];
+    return rawLoans
+        .map((item) => Loan.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
   }
 
   Future<List<Book>> fetchBooks(String search) async {
