@@ -15,6 +15,7 @@ model User {
   role         String   @default("STUDENT")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  loans        Loan[]
 }
 
 model Book {
@@ -25,7 +26,26 @@ model Book {
   copiesTotal Int      @default(1)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  loans       Loan[]
 
   @@index([title])
   @@index([author])
+}
+
+model Loan {
+  id           String    @id @default(cuid())
+  bookId       String
+  userId       String
+  borrowedAt   DateTime  @default(now())
+  dueAt        DateTime
+  returnedAt   DateTime?
+  fineAmount   Int?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  book         Book      @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([bookId, returnedAt])
+  @@index([userId, returnedAt])
+  @@index([dueAt])
 }

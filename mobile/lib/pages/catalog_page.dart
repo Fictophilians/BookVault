@@ -8,12 +8,22 @@ import "../theme.dart";
 import "../widgets/book_card.dart";
 
 class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key, this._fetcher, this.isLoggedIn = false, this.onLoginTap, this.onLogout});
+  const CatalogPage({
+    super.key,
+    this._fetcher,
+    this.isLoggedIn = false,
+    this.onLoginTap,
+    this.onLogout,
+    this.onBorrow,
+    this.onOpenLoans,
+  });
 
   final BooksFetcher? _fetcher;
   final bool isLoggedIn;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
+  final Future<void> Function(Book book)? onBorrow;
+  final VoidCallback? onOpenLoans;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -74,6 +84,56 @@ class _CatalogPageState extends State<CatalogPage> {
   void _resetSearch() {
     _searchController.clear();
     _load("");
+  }
+
+  void _openLoans() {
+    if (widget.isLoggedIn) {
+      widget.onOpenLoans?.call();
+    } else {
+      widget.onLoginTap?.call();
+    }
+  }
+
+  Future<void> _confirmBorrow(Book book) async {
+    if (!widget.isLoggedIn) {
+      widget.onLoginTap?.call();
+      return;
+    }
+    final onBorrow = widget.onBorrow;
+    if (onBorrow == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Pinjam buku?"),
+        content: Text("${book.title} akan dipinjam dengan tenggat kembali 7 hari."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text("Batal"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text("Pinjam"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await onBorrow(book);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Buku berhasil dipinjam.")),
+      );
+      await _load(_searchController.text);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   Widget _buildSkeleton() {
@@ -169,6 +229,12 @@ class _CatalogPageState extends State<CatalogPage> {
               ),
             ),
           ),
+          if (widget.onOpenLoans != null)
+            IconButton(
+              tooltip: "Pinjaman Saya",
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: _openLoans,
+            ),
           if (widget.isLoggedIn && widget.onLogout != null)
             IconButton(
               tooltip: "Keluar",
@@ -234,6 +300,24 @@ class _CatalogPageState extends State<CatalogPage> {
                       : constraints.maxWidth >= 640
                           ? 2
                           : 1;
+
+                  Widget cardFor(int index) => BookCard(
+                        book: _books[index],
+                        onBorrowTap: widget.onBorrow == null
+                            ? null
+                            : () => _confirmBorrow(_books[index]),
+                      );
+
+                  if (crossAxisCount == 1) {
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _books.length,
+                      separatorBuilder: (context, index) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) => cardFor(index),
+                    );
+                  }
+
                   return GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -242,9 +326,9 @@ class _CatalogPageState extends State<CatalogPage> {
                       crossAxisCount: crossAxisCount,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      childAspectRatio: crossAxisCount == 1 ? 3.4 : 1.9,
+                      childAspectRatio: 1.55,
                     ),
-                    itemBuilder: (context, index) => BookCard(book: _books[index]),
+                    itemBuilder: (context, index) => cardFor(index),
                   );
                 },
               ),

@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import express from "express";
 import type { Book } from "@prisma/client";
-import { createBooksRouter, type BookRepo } from "./books.ts";
+import { createBooksRouter, type BookRepo, type BookWithAvailability } from "./books.ts";
 
-const sampleBooks: Book[] = [
+const sampleBooks: BookWithAvailability[] = [
   {
     id: "book-1",
     title: "Laskar Pelangi",
     author: "Andrea Hirata",
     genre: "Novel",
     copiesTotal: 3,
+    availableCopies: 3,
     createdAt: new Date("2026-12-01T00:00:00Z"),
     updatedAt: new Date("2026-12-01T00:00:00Z"),
   },
@@ -20,6 +21,7 @@ const sampleBooks: Book[] = [
     author: "Pramoedya Ananta Toer",
     genre: "Novel Sejarah",
     copiesTotal: 2,
+    availableCopies: 2,
     createdAt: new Date("2026-12-01T00:00:00Z"),
     updatedAt: new Date("2026-12-01T00:00:00Z"),
   },
@@ -36,6 +38,9 @@ const fakeRepo: BookRepo = {
         book.title.toLowerCase().includes(needle) ||
         book.author.toLowerCase().includes(needle),
     );
+  },
+  async findById(id: string) {
+    return sampleBooks.find((book) => book.id === id) ?? null;
   },
 };
 

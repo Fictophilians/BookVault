@@ -24,9 +24,10 @@ String _initials(String title) {
 }
 
 class BookCard extends StatelessWidget {
-  const BookCard({super.key, required this.book});
+  const BookCard({super.key, required this.book, this.onBorrowTap});
 
   final Book book;
+  final VoidCallback? onBorrowTap;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +91,18 @@ class BookCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 AvailabilityBadge(availableCopies: book.availableCopies),
+                if (onBorrowTap != null) ...[
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: book.isAvailable ? onBorrowTap : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BookVaultColors.primary,
+                      foregroundColor: BookVaultColors.onPrimary,
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    child: const Text("Pinjam"),
+                  ),
+                ],
               ],
             ),
           ),

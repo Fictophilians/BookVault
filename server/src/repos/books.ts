@@ -3,7 +3,7 @@ import type { BookRepo } from "../routes/books.ts";
 
 export const prismaBookRepo: BookRepo = {
   async listBooks(search: string) {
-    return prisma.book.findMany({
+    const books = await prisma.book.findMany({
       ...(search
         ? {
             where: {
@@ -16,5 +16,26 @@ export const prismaBookRepo: BookRepo = {
         : {}),
       orderBy: { title: "asc" },
     });
+
+    if (books.length === 0) return [];
+
+    const groups = await prisma.loan.groupBy({
+      by: ["bookId"],
+      where: {
+        returnedAt: null,
+        bookId: { in: books.map((book) => book.id) },
+      },
+      _count: { _all: true },
+    });
+    const activeByBook = new Map(groups.map((group) => [group.bookId, group._count._all]));
+
+    return books.map((book) => ({
+      ...book,
+      availableCopies: Math.max(book.copiesTotal - (activeByBook.get(book.id) ?? 0), 0),
+    }));
+  },
+
+  async findById(id: string) {
+    return prisma.book.findUnique({ where: { id } });
   },
 };
