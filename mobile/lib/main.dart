@@ -1,5 +1,7 @@
 import "package:flutter/material.dart";
 
+import "pages/catalog_page.dart";
+import "services/api_client.dart";
 import "theme.dart";
 
 void main() {
@@ -7,7 +9,9 @@ void main() {
 }
 
 class BookVaultApp extends StatelessWidget {
-  const BookVaultApp({super.key});
+  const BookVaultApp({super.key, this.booksFetcher});
+
+  final BooksFetcher? booksFetcher;
 
   @override
   Widget build(BuildContext context) {
@@ -15,9 +19,7 @@ class BookVaultApp extends StatelessWidget {
       title: "BookVault",
       debugShowCheckedModeBanner: false,
       theme: buildBookVaultTheme(),
-      home: const Scaffold(
-        body: Center(child: Text("BookVault")),
-      ),
+      home: CatalogPage(fetcher: booksFetcher),
     );
   }
 }
