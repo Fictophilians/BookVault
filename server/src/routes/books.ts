@@ -1,8 +1,11 @@
 import { Router } from "express";
 import type { Book } from "@prisma/client";
 
+export type BookWithAvailability = Book & { availableCopies: number };
+
 export interface BookRepo {
-  listBooks(search: string): Promise<Book[]>;
+  listBooks(search: string): Promise<BookWithAvailability[]>;
+  findById(id: string): Promise<Book | null>;
 }
 
 export function createBooksRouter(repo: BookRepo) {
@@ -12,13 +15,7 @@ export function createBooksRouter(repo: BookRepo) {
     try {
       const rawSearch = typeof req.query.q === "string" ? req.query.q : "";
       const books = await repo.listBooks(rawSearch.trim());
-      res.json({
-        books: books.map((book) => ({
-          ...book,
-          // Loans arrive in a later slice; until then every copy is on the shelf.
-          availableCopies: book.copiesTotal,
-        })),
-      });
+      res.json({ books });
     } catch (error) {
       next(error);
     }

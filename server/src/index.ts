@@ -1,7 +1,9 @@
 import express from "express";
 import { createAuthRouter } from "./routes/auth.ts";
 import { createBooksRouter } from "./routes/books.ts";
+import { createLoansRouter } from "./routes/loans.ts";
 import { prismaBookRepo } from "./repos/books.ts";
+import { prismaLoanRepo } from "./repos/loans.ts";
 import { prismaUserRepo } from "./repos/users.ts";
 
 const app = express();
@@ -19,9 +21,11 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/books", createBooksRouter(prismaBookRepo));
+const authSecret = jwtSecret ?? "dev-only-secret-change-me";
+app.use("/api/auth", createAuthRouter(prismaUserRepo, { jwtSecret: authSecret }));
 app.use(
-  "/api/auth",
-  createAuthRouter(prismaUserRepo, { jwtSecret: jwtSecret ?? "dev-only-secret-change-me" }),
+  "/api/loans",
+  createLoansRouter({ loans: prismaLoanRepo, books: prismaBookRepo, jwtSecret: authSecret }),
 );
 
 app.use(
