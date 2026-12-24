@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:http/http.dart" as http;
 
+import "../models/app_user.dart";
 import "../models/book.dart";
 import "../models/loan.dart";
 
@@ -22,19 +23,41 @@ class ApiClient {
   final http.Client _client;
   final String _baseUrl;
 
-  Future<String> register(String name, String email, String password) {
-    return _auth("/api/auth/register", {
+  Future<String> register(String name, String email, String password) async {
+    final session = await registerSession(name, email, password);
+    return session.token;
+  }
+
+  Future<String> login(String email, String password) async {
+    final session = await loginSession(email, password);
+    return session.token;
+  }
+
+  Future<AuthSession> registerSession(String name, String email, String password) {
+    return _authSession("/api/auth/register", {
       "name": name,
       "email": email,
       "password": password,
     });
   }
 
-  Future<String> login(String email, String password) {
-    return _auth("/api/auth/login", {"email": email, "password": password});
+  Future<AuthSession> loginSession(String email, String password) {
+    return _authSession("/api/auth/login", {"email": email, "password": password});
   }
 
-  Future<String> _auth(String path, Map<String, String> body) async {
+  Future<AppUser> fetchMe(String token) async {
+    final response = await _client.get(
+      Uri.parse("$_baseUrl/api/auth/me"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw ApiException(decoded["error"]?.toString() ?? "Sesi tidak valid (${response.statusCode})");
+    }
+    return AppUser.fromJson(Map<String, dynamic>.from(decoded["user"] as Map));
+  }
+
+  Future<AuthSession> _authSession(String path, Map<String, String> body) async {
     final response = await _client.post(
       Uri.parse("$_baseUrl$path"),
       headers: {"Content-Type": "application/json"},
@@ -48,7 +71,11 @@ class ApiClient {
     if (token == null || token.isEmpty) {
       throw ApiException("Token tidak diterima dari server.");
     }
-    return token;
+    final rawUser = decoded["user"] as Map?;
+    final user = rawUser == null
+        ? AppUser(id: "", name: "", email: "", role: "STUDENT")
+        : AppUser.fromJson(Map<String, dynamic>.from(rawUser));
+    return AuthSession(token: token, user: user);
   }
 
   Future<Loan> borrowBook(String token, String bookId) async {
@@ -92,6 +119,63 @@ class ApiClient {
     return rawLoans
         .map((item) => Loan.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
+  }
+
+  Future<List<Loan>> fetchAdminLoans(String token, String status) async {
+    final uri = Uri.parse("$_baseUrl/api/admin/loans").replace(
+      queryParameters: {"status": status},
+    );
+    final response = await _client.get(
+      uri,
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw ApiException(decoded["error"]?.toString() ?? "Gagal memuat pinjaman (${response.statusCode})");
+    }
+    final rawLoans = decoded["loans"] as List<dynamic>? ?? const [];
+    return rawLoans
+        .map((item) => Loan.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
+
+  Future<Book> createAdminBook(
+    String token, {
+    required String title,
+    required String author,
+    required String genre,
+    required int copiesTotal,
+  }) async {
+    final response = await _client.post(
+      Uri.parse("$_baseUrl/api/admin/books"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({
+        "title": title,
+        "author": author,
+        "genre": genre,
+        "copiesTotal": copiesTotal,
+      }),
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(decoded["error"]?.toString() ?? "Tambah buku gagal (${response.statusCode})");
+    }
+    return Book.fromJson(Map<String, dynamic>.from(decoded["book"] as Map));
+  }
+
+  Future<Loan> forceReturnLoan(String token, String loanId) async {
+    final response = await _client.post(
+      Uri.parse("$_baseUrl/api/admin/loans/$loanId/return"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(decoded["error"]?.toString() ?? "Pengembalian gagal (${response.statusCode})");
+    }
+    return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
   }
 
   Future<List<Book>> fetchBooks(String search) async {

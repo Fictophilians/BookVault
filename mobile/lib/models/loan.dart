@@ -9,6 +9,8 @@ class Loan {
     this.fineAmount,
     this.bookTitle = "",
     this.bookAuthor = "",
+    this.borrowerName = "",
+    this.borrowerEmail = "",
   });
 
   final String id;
@@ -20,6 +22,8 @@ class Loan {
   final int? fineAmount;
   final String bookTitle;
   final String bookAuthor;
+  final String borrowerName;
+  final String borrowerEmail;
 
   bool get isActive => returnedAt == null;
 
@@ -39,6 +43,8 @@ class Loan {
       fineAmount: (json["fineAmount"] as num?)?.toInt(),
       bookTitle: book["title"]?.toString() ?? "",
       bookAuthor: book["author"]?.toString() ?? "",
+      borrowerName: (json["user"] as Map<String, dynamic>?)?["name"]?.toString() ?? "",
+      borrowerEmail: (json["user"] as Map<String, dynamic>?)?["email"]?.toString() ?? "",
     );
   }
 }
