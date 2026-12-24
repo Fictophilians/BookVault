@@ -22,6 +22,13 @@ export const FINE_PER_DAY_RUPIAH = 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Fine in rupiah for a return: Rp1.000 per started day past the due date. */
+export function computeFineAmount(dueAt: Date, returnedAt: Date): number {
+  if (returnedAt.getTime() <= dueAt.getTime()) return 0;
+  const lateDays = Math.ceil((returnedAt.getTime() - dueAt.getTime()) / DAY_MS);
+  return lateDays * FINE_PER_DAY_RUPIAH;
+}
+
 const borrowSchema = z.object({
   bookId: z.string().min(1, "bookId wajib diisi."),
 });
@@ -92,11 +99,7 @@ export function createLoansRouter(deps: {
       }
 
       const returnedAt = now();
-      const lateDays =
-        returnedAt.getTime() > loan.dueAt.getTime()
-          ? Math.ceil((returnedAt.getTime() - loan.dueAt.getTime()) / DAY_MS)
-          : 0;
-      const fineAmount = lateDays * FINE_PER_DAY_RUPIAH;
+      const fineAmount = computeFineAmount(loan.dueAt, returnedAt);
       const updated = await deps.loans.markReturned(loan.id, returnedAt, fineAmount);
       res.json({ loan: updated });
     } catch (error) {
