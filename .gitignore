@@ -3,3 +3,8 @@ dist
 .env
 .env.*
 !.env.example
+
+# Dokumen kerja lokal (tidak ter-track): panduan task, desain, dan PRD
+task.md
+design.md
+docs/PRD.md

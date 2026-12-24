@@ -1,0 +1,156 @@
+import "package:bookvault/main.dart";
+import "package:bookvault/models/book.dart";
+import "package:bookvault/models/loan.dart";
+import "package:bookvault/pages/admin_books_page.dart";
+import "package:bookvault/pages/admin_loans_page.dart";
+import "package:bookvault/services/token_storage.dart";
+import "package:flutter/material.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:google_fonts/google_fonts.dart";
+
+class _FakeTokenStorage extends TokenStorage {
+  _FakeTokenStorage(this.token, this.role);
+
+  String? token;
+  String? role;
+
+  @override
+  Future<String?> read() async => token;
+
+  @override
+  Future<void> write(String value) async => token = value;
+
+  @override
+  Future<String?> readRole() async => role;
+
+  @override
+  Future<void> writeRole(String value) async => role = value;
+
+  @override
+  Future<void> delete() async {
+    token = null;
+    role = null;
+  }
+}
+
+const _book = Book(
+  id: "book-1",
+  title: "Laskar Pelangi",
+  author: "Andrea Hirata",
+  genre: "Novel",
+  copiesTotal: 3,
+  availableCopies: 2,
+);
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets("admin books page submits the add-book form", (tester) async {
+    Map<String, Object?>? captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdminBooksPage(
+            fetcher: (search) async => [_book],
+          onCreate: ({
+            required title,
+            required author,
+            required genre,
+            required copiesTotal,
+          }) async {
+            captured = {
+              "title": title,
+              "author": author,
+              "genre": genre,
+              "copiesTotal": copiesTotal,
+            };
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), "Bumi Manusia");
+    await tester.enterText(fields.at(1), "Pramoedya Ananta Toer");
+    await tester.enterText(fields.at(2), "Novel Sejarah");
+    await tester.enterText(fields.at(3), "2");
+    await tester.tap(find.widgetWithText(FilledButton, "Tambah buku"));
+    await tester.pumpAndSettle();
+
+    expect(captured, {
+      "title": "Bumi Manusia",
+      "author": "Pramoedya Ananta Toer",
+      "genre": "Novel Sejarah",
+      "copiesTotal": 2,
+    });
+    expect(find.text("Buku berhasil ditambahkan."), findsOneWidget);
+  });
+
+  testWidgets("admin loans page force-returns after confirmation", (tester) async {
+    final now = DateTime.now();
+    final loan = Loan(
+      id: "loan-1",
+      bookId: "book-1",
+      userId: "student-1",
+      borrowedAt: now.subtract(const Duration(days: 9)),
+      dueAt: now.subtract(const Duration(days: 2)),
+      bookTitle: "Laskar Pelangi",
+      bookAuthor: "Andrea Hirata",
+      borrowerName: "Siswa Satu",
+      borrowerEmail: "siswa@example.com",
+    );
+    Loan? returned;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdminLoansPage(
+            fetcher: (status) async => [loan],
+            onForceReturn: (item) async => returned = item,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Telat"), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, "Kembalikan paksa"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, "Kembalikan"));
+    await tester.pumpAndSettle();
+
+    expect(returned?.id, "loan-1");
+  });
+
+  testWidgets("admin entry point is visible only for admins", (tester) async {
+    await tester.pumpWidget(
+      BookVaultApp(
+        booksFetcher: (search) async => [_book],
+        tokenStorage: _FakeTokenStorage("token", "ADMIN"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip("Panel Admin"), findsOneWidget);
+
+    await tester.tap(find.byTooltip("Panel Admin"));
+    await tester.pumpAndSettle();
+    expect(find.text("Panel Admin"), findsWidgets);
+    expect(find.text("Tambah Buku"), findsOneWidget);
+  });
+
+  testWidgets("students do not see the admin entry point", (tester) async {
+    await tester.pumpWidget(
+      BookVaultApp(
+        booksFetcher: (search) async => [_book],
+        tokenStorage: _FakeTokenStorage("token", "STUDENT"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip("Panel Admin"), findsNothing);
+  });
+}

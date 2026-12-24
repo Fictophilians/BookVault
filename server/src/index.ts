@@ -1,5 +1,6 @@
 import express from "express";
 import { createAuthRouter } from "./routes/auth.ts";
+import { createAdminRouter } from "./routes/admin.ts";
 import { createBooksRouter } from "./routes/books.ts";
 import { createLoansRouter } from "./routes/loans.ts";
 import { prismaBookRepo } from "./repos/books.ts";
@@ -26,6 +27,10 @@ app.use("/api/auth", createAuthRouter(prismaUserRepo, { jwtSecret: authSecret })
 app.use(
   "/api/loans",
   createLoansRouter({ loans: prismaLoanRepo, books: prismaBookRepo, jwtSecret: authSecret }),
+);
+app.use(
+  "/api/admin",
+  createAdminRouter({ loans: prismaLoanRepo, books: prismaBookRepo, jwtSecret: authSecret }),
 );
 
 app.use(

@@ -31,6 +31,22 @@ export const prismaLoanRepo: LoanRepo = {
     });
   },
 
+  async findAll(status: "all" | "active" | "overdue" | "returned", now: Date) {
+    const where =
+      status === "active"
+        ? { returnedAt: null }
+        : status === "overdue"
+          ? { returnedAt: null, dueAt: { lt: now } }
+          : status === "returned"
+            ? { returnedAt: { not: null } }
+            : undefined;
+    return prisma.loan.findMany({
+      ...(where ? { where } : {}),
+      include: { book: true, user: true },
+      orderBy: { dueAt: "asc" },
+    });
+  },
+
   async findByUser(userId: string) {
     return prisma.loan.findMany({
       where: { userId },

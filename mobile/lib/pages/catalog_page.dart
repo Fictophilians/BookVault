@@ -16,6 +16,8 @@ class CatalogPage extends StatefulWidget {
     this.onLogout,
     this.onBorrow,
     this.onOpenLoans,
+    this.isAdmin = false,
+    this.onOpenAdmin,
   });
 
   final BooksFetcher? _fetcher;
@@ -24,6 +26,8 @@ class CatalogPage extends StatefulWidget {
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;
   final VoidCallback? onOpenLoans;
+  final bool isAdmin;
+  final VoidCallback? onOpenAdmin;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -220,15 +224,22 @@ class _CatalogPageState extends State<CatalogPage> {
       appBar: AppBar(
         title: const Text("BookVault"),
         actions: [
-          const Padding(
-            padding: EdgeInsets.only(right: 4),
-            child: Center(
-              child: Text(
-                "GET /api/books",
-                style: TextStyle(fontSize: 12, color: BookVaultColors.muted),
+          if (MediaQuery.sizeOf(context).width >= 600)
+            const Padding(
+              padding: EdgeInsets.only(right: 4),
+              child: Center(
+                child: Text(
+                  "GET /api/books",
+                  style: TextStyle(fontSize: 12, color: BookVaultColors.muted),
+                ),
               ),
             ),
-          ),
+          if (widget.isAdmin && widget.onOpenAdmin != null)
+            IconButton(
+              tooltip: "Panel Admin",
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              onPressed: widget.onOpenAdmin,
+            ),
           if (widget.onOpenLoans != null)
             IconButton(
               tooltip: "Pinjaman Saya",

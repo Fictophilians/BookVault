@@ -40,6 +40,12 @@ const fakeBooks: BookRepo = {
   async findById(id: string) {
     return books.find((book) => book.id === id) ?? null;
   },
+  async create() {
+    throw new Error("not used in loan tests");
+  },
+  async updateCopies() {
+    throw new Error("not used in loan tests");
+  },
 };
 
 class FakeLoanRepo implements LoanRepo {
@@ -89,6 +95,23 @@ class FakeLoanRepo implements LoanRepo {
     loan.returnedAt = returnedAt;
     loan.fineAmount = fineAmount;
     return loan;
+  }
+
+  async findAll(_status: string, _now: Date) {
+    const now = new Date("2026-12-01T00:00:00Z");
+    return this.loans.map((loan) => ({
+      ...loan,
+      book: books.find((book) => book.id === loan.bookId)!,
+      user: {
+        id: loan.userId,
+        name: "",
+        email: "",
+        passwordHash: "",
+        role: "STUDENT",
+        createdAt: now,
+        updatedAt: now,
+      },
+    }));
   }
 
   async findByUser(userId: string): Promise<LoanWithBook[]> {

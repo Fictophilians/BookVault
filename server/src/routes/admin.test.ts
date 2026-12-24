@@ -1,0 +1,340 @@
+import assert from "node:assert/strict";
+import { after, beforeEach, describe, it } from "node:test";
+import express from "express";
+import type { Book, Loan, User } from "@prisma/client";
+import { createAdminRouter } from "./admin.ts";
+import type { BookRepo } from "./books.ts";
+import type { LoanRepo, LoanWithBookAndUser } from "./loans.ts";
+import { signAuthToken } from "../middleware/auth.ts";
+
+const SECRET = "test-secret";
+const T0 = new Date("2026-12-20T08:00:00Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+let nowValue = new Date(T0);
+
+function makeBook(id: string, copiesTotal: number): Book {
+  const now = new Date("2026-12-01T00:00:00Z");
+  return {
+    id,
+    title: `Book ${id}`,
+    author: "Author",
+    genre: "Novel",
+    copiesTotal,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+const users: User[] = [
+  {
+    id: "student-1",
+    name: "Siswa Satu",
+    email: "siswa@example.com",
+    passwordHash: "x:y",
+    role: "STUDENT",
+    createdAt: new Date(T0),
+    updatedAt: new Date(T0),
+  },
+  {
+    id: "admin-1",
+    name: "Admin",
+    email: "admin@example.com",
+    passwordHash: "x:y",
+    role: "ADMIN",
+    createdAt: new Date(T0),
+    updatedAt: new Date(T0),
+  },
+];
+
+let booksState: Book[] = [];
+let loansState: Loan[] = [];
+let loanCounter = 0;
+
+function activeLoanCount(bookId: string) {
+  return loansState.filter((loan) => loan.bookId === bookId && loan.returnedAt === null).length;
+}
+
+const fakeBooks: BookRepo = {
+  async listBooks() {
+    return booksState.map((book) => ({
+      ...book,
+      availableCopies: book.copiesTotal - activeLoanCount(book.id),
+    }));
+  },
+  async findById(id: string) {
+    return booksState.find((book) => book.id === id) ?? null;
+  },
+  async create(data) {
+    loanCounter += 1;
+    const now = new Date(T0);
+    const book: Book = {
+      id: `book-new-${loanCounter}`,
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    };
+    booksState.push(book);
+    return book;
+  },
+  async updateCopies(id: string, copiesTotal: number) {
+    const book = booksState.find((item) => item.id === id);
+    assert.ok(book);
+    book.copiesTotal = copiesTotal;
+    return book;
+  },
+};
+
+function seedLoan(bookId: string, userId: string, dueInDays: number, returned = false): Loan {
+  loanCounter += 1;
+  const loan: Loan = {
+    id: `loan-${loanCounter}`,
+    bookId,
+    userId,
+    borrowedAt: new Date(T0.getTime() - 2 * DAY_MS),
+    dueAt: new Date(T0.getTime() + dueInDays * DAY_MS),
+    returnedAt: returned ? new Date(T0.getTime() - DAY_MS) : null,
+    fineAmount: returned ? 0 : null,
+    createdAt: new Date(T0),
+    updatedAt: new Date(T0),
+  };
+  loansState.push(loan);
+  return loan;
+}
+
+const fakeLoans: LoanRepo = {
+  async create() {
+    throw new Error("not used in admin tests");
+  },
+  async findById(id: string) {
+    return loansState.find((loan) => loan.id === id) ?? null;
+  },
+  async findActiveByBookAndUser() {
+    return null;
+  },
+  async countActiveByUser() {
+    return 0;
+  },
+  async countActiveByBook(bookId: string) {
+    return activeLoanCount(bookId);
+  },
+  async markReturned(id: string, returnedAt: Date, fineAmount: number) {
+    const loan = loansState.find((item) => item.id === id);
+    assert.ok(loan);
+    loan.returnedAt = returnedAt;
+    loan.fineAmount = fineAmount;
+    return loan;
+  },
+  async findByUser() {
+    return [];
+  },
+  async findAll(status, now): Promise<LoanWithBookAndUser[]> {
+    return loansState
+      .filter((loan) => {
+        if (status === "active") return loan.returnedAt === null;
+        if (status === "overdue") return loan.returnedAt === null && loan.dueAt < now;
+        if (status === "returned") return loan.returnedAt !== null;
+        return true;
+      })
+      .map((loan) => ({
+        ...loan,
+        book: booksState.find((book) => book.id === loan.bookId)!,
+        user: users.find((user) => user.id === loan.userId)!,
+      }));
+  },
+};
+
+const app = express();
+app.use(express.json());
+app.use(
+  "/api/admin",
+  createAdminRouter({ loans: fakeLoans, books: fakeBooks, jwtSecret: SECRET, now: () => nowValue }),
+);
+app.use(
+  (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    res.status(500).json({ error: err instanceof Error ? err.message : "error" });
+  },
+);
+
+const server = app.listen(0);
+const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+
+after(() => {
+  server.close();
+});
+
+beforeEach(() => {
+  nowValue = new Date(T0);
+  booksState = [makeBook("book-1", 2), makeBook("book-2", 1)];
+  loansState = [];
+  loanCounter = 0;
+});
+
+const studentToken = signAuthToken(
+  { id: "student-1", email: "siswa@example.com", role: "STUDENT" },
+  SECRET,
+);
+const adminToken = signAuthToken(
+  { id: "admin-1", email: "admin@example.com", role: "ADMIN" },
+  SECRET,
+);
+
+function authHeader(token: string) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+describe("admin route guards", () => {
+  it("rejects requests without a token with 401", async () => {
+    const res = await fetch(`${base}/api/admin/loans`);
+    assert.equal(res.status, 401);
+  });
+
+  it("rejects students with 403 on every admin route", async () => {
+    const getRes = await fetch(`${base}/api/admin/loans`, { headers: authHeader(studentToken) });
+    assert.equal(getRes.status, 403);
+
+    const postRes = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(studentToken) },
+      body: JSON.stringify({ title: "X", author: "Y", genre: "Novel", copiesTotal: 1 }),
+    });
+    assert.equal(postRes.status, 403);
+  });
+
+  it("allows admins through the guard", async () => {
+    seedLoan("book-1", "student-1", 3);
+    const res = await fetch(`${base}/api/admin/loans`, { headers: authHeader(adminToken) });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { loans: unknown[] };
+    assert.equal(body.loans.length, 1);
+  });
+});
+
+describe("admin books", () => {
+  it("creates a book that then appears in the catalog list", async () => {
+    const res = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({
+        title: "Negeri 5 Menara",
+        author: "Ahmad Fuadi",
+        genre: "Novel",
+        copiesTotal: 2,
+      }),
+    });
+    assert.equal(res.status, 201);
+    const body = (await res.json()) as { book: { title: string; availableCopies: number } };
+    assert.equal(body.book.title, "Negeri 5 Menara");
+    assert.equal(body.book.availableCopies, 2);
+
+    const catalog = await fakeBooks.listBooks("");
+    assert.ok(catalog.some((book) => book.title === "Negeri 5 Menara"));
+  });
+
+  it("rejects a book with an empty title", async () => {
+    const res = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ title: "", author: "Y", genre: "Novel", copiesTotal: 1 }),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("refuses to drop copies below the active loan count", async () => {
+    seedLoan("book-1", "student-1", 3);
+
+    const tooLow = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 0 }),
+    });
+    assert.equal(tooLow.status, 409);
+
+    const ok = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 1 }),
+    });
+    assert.equal(ok.status, 200);
+    const body = (await ok.json()) as { book: { copiesTotal: number; availableCopies: number } };
+    assert.equal(body.book.copiesTotal, 1);
+    assert.equal(body.book.availableCopies, 0);
+  });
+
+  it("returns 404 when patching a missing book", async () => {
+    const res = await fetch(`${base}/api/admin/books/book-404`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 5 }),
+    });
+    assert.equal(res.status, 404);
+  });
+});
+
+describe("admin loans", () => {
+  it("filters loans by status including overdue", async () => {
+    const future = seedLoan("book-1", "student-1", 3);
+    const overdue = seedLoan("book-2", "student-1", -2);
+    const returned = seedLoan("book-1", "student-1", -1, true);
+
+    const overdueRes = await fetch(`${base}/api/admin/loans?status=overdue`, {
+      headers: authHeader(adminToken),
+    });
+    const overdueBody = (await overdueRes.json()) as { loans: Array<{ id: string }> };
+    assert.deepEqual(
+      overdueBody.loans.map((loan) => loan.id),
+      [overdue.id],
+    );
+
+    const activeRes = await fetch(`${base}/api/admin/loans?status=active`, {
+      headers: authHeader(adminToken),
+    });
+    const activeBody = (await activeRes.json()) as { loans: Array<{ id: string }> };
+    assert.deepEqual(
+      activeBody.loans.map((loan) => loan.id).sort(),
+      [future.id, overdue.id].sort(),
+    );
+
+    const returnedRes = await fetch(`${base}/api/admin/loans?status=returned`, {
+      headers: authHeader(adminToken),
+    });
+    const returnedBody = (await returnedRes.json()) as { loans: Array<{ id: string }> };
+    assert.deepEqual(
+      returnedBody.loans.map((loan) => loan.id),
+      [returned.id],
+    );
+
+    const allRes = await fetch(`${base}/api/admin/loans?status=banana`, {
+      headers: authHeader(adminToken),
+    });
+    const allBody = (await allRes.json()) as { loans: unknown[] };
+    assert.equal(allBody.loans.length, 3);
+  });
+
+  it("force-returns a student's overdue loan with the shared fine rule", async () => {
+    const loan = seedLoan("book-1", "student-1", -2);
+
+    const res = await fetch(`${base}/api/admin/loans/${loan.id}/return`, {
+      method: "POST",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { loan: Loan };
+    assert.equal(body.loan.fineAmount, 2000);
+    assert.equal(body.loan.returnedAt, T0.toISOString());
+
+    const again = await fetch(`${base}/api/admin/loans/${loan.id}/return`, {
+      method: "POST",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(again.status, 409);
+  });
+
+  it("returns 404 when force-returning a missing loan", async () => {
+    const res = await fetch(`${base}/api/admin/loans/loan-404/return`, {
+      method: "POST",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(res.status, 404);
+  });
+});

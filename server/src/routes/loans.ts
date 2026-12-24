@@ -1,10 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { Book, Loan } from "@prisma/client";
+import type { Book, Loan, User } from "@prisma/client";
 import { requireAuth } from "../middleware/auth.ts";
 import type { BookRepo } from "./books.ts";
 
 export type LoanWithBook = Loan & { book: Book };
+
+export type LoanWithBookAndUser = Loan & { book: Book; user: User };
+
+export type AdminLoanStatus = "all" | "active" | "overdue" | "returned";
 
 export interface LoanRepo {
   create(data: { bookId: string; userId: string; dueAt: Date }): Promise<Loan>;
@@ -14,6 +18,7 @@ export interface LoanRepo {
   countActiveByBook(bookId: string): Promise<number>;
   markReturned(id: string, returnedAt: Date, fineAmount: number): Promise<Loan>;
   findByUser(userId: string): Promise<LoanWithBook[]>;
+  findAll(status: AdminLoanStatus, now: Date): Promise<LoanWithBookAndUser[]>;
 }
 
 export const MAX_ACTIVE_LOANS = 3;
@@ -21,6 +26,13 @@ export const LOAN_DURATION_DAYS = 7;
 export const FINE_PER_DAY_RUPIAH = 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Fine in rupiah for a return: Rp1.000 per started day past the due date. */
+export function computeFineAmount(dueAt: Date, returnedAt: Date): number {
+  if (returnedAt.getTime() <= dueAt.getTime()) return 0;
+  const lateDays = Math.ceil((returnedAt.getTime() - dueAt.getTime()) / DAY_MS);
+  return lateDays * FINE_PER_DAY_RUPIAH;
+}
 
 const borrowSchema = z.object({
   bookId: z.string().min(1, "bookId wajib diisi."),
@@ -92,11 +104,7 @@ export function createLoansRouter(deps: {
       }
 
       const returnedAt = now();
-      const lateDays =
-        returnedAt.getTime() > loan.dueAt.getTime()
-          ? Math.ceil((returnedAt.getTime() - loan.dueAt.getTime()) / DAY_MS)
-          : 0;
-      const fineAmount = lateDays * FINE_PER_DAY_RUPIAH;
+      const fineAmount = computeFineAmount(loan.dueAt, returnedAt);
       const updated = await deps.loans.markReturned(loan.id, returnedAt, fineAmount);
       res.json({ loan: updated });
     } catch (error) {

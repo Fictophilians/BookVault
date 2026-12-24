@@ -1,10 +1,11 @@
 import "package:flutter/material.dart";
 
+import "../models/app_user.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
 
 typedef Authenticator =
-    Future<String> Function({
+    Future<AuthSession> Function({
       required bool isRegister,
       required String name,
       required String email,
@@ -14,7 +15,7 @@ typedef Authenticator =
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.onSuccess, this.authenticator});
 
-  final Future<void> Function(String token) onSuccess;
+  final Future<void> Function(AuthSession session) onSuccess;
   final Authenticator? authenticator;
 
   @override
@@ -38,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  Future<String> _defaultAuthenticate({
+  Future<AuthSession> _defaultAuthenticate({
     required bool isRegister,
     required String name,
     required String email,
@@ -46,8 +47,8 @@ class _LoginPageState extends State<LoginPage> {
   }) {
     final client = ApiClient();
     return isRegister
-        ? client.register(name, email, password)
-        : client.login(email, password);
+        ? client.registerSession(name, email, password)
+        : client.loginSession(email, password);
   }
 
   String? _validate() {
@@ -78,13 +79,13 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       final authenticate = widget.authenticator ?? _defaultAuthenticate;
-      final token = await authenticate(
+      final session = await authenticate(
         isRegister: _isRegister,
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-      await widget.onSuccess(token);
+      await widget.onSuccess(session);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
