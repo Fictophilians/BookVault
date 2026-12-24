@@ -27,6 +27,27 @@ export function createAdminRouter(deps: {
     }
   });
 
+  router.post("/loans/:id/return", async (req, res, next) => {
+    try {
+      const loan = await deps.loans.findById(req.params.id!);
+      if (!loan) {
+        res.status(404).json({ error: "Pinjaman tidak ditemukan." });
+        return;
+      }
+      if (loan.returnedAt) {
+        res.status(409).json({ error: "Buku ini sudah dikembalikan." });
+        return;
+      }
+
+      const returnedAt = now();
+      const fineAmount = computeFineAmount(loan.dueAt, returnedAt);
+      const updated = await deps.loans.markReturned(loan.id, returnedAt, fineAmount);
+      res.json({ loan: updated });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   return router;
 }
 
