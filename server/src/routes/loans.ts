@@ -1,10 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { Book, Loan } from "@prisma/client";
+import type { Book, Loan, User } from "@prisma/client";
 import { requireAuth } from "../middleware/auth.ts";
 import type { BookRepo } from "./books.ts";
 
 export type LoanWithBook = Loan & { book: Book };
+
+export type LoanWithBookAndUser = Loan & { book: Book; user: User };
+
+export type AdminLoanStatus = "all" | "active" | "overdue" | "returned";
 
 export interface LoanRepo {
   create(data: { bookId: string; userId: string; dueAt: Date }): Promise<Loan>;
@@ -14,6 +18,7 @@ export interface LoanRepo {
   countActiveByBook(bookId: string): Promise<number>;
   markReturned(id: string, returnedAt: Date, fineAmount: number): Promise<Loan>;
   findByUser(userId: string): Promise<LoanWithBook[]>;
+  findAll(status: AdminLoanStatus, now: Date): Promise<LoanWithBookAndUser[]>;
 }
 
 export const MAX_ACTIVE_LOANS = 3;

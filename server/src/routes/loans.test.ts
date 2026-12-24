@@ -91,6 +91,23 @@ class FakeLoanRepo implements LoanRepo {
     return loan;
   }
 
+  async findAll(_status: string, _now: Date) {
+    const now = new Date("2026-12-01T00:00:00Z");
+    return this.loans.map((loan) => ({
+      ...loan,
+      book: books.find((book) => book.id === loan.bookId)!,
+      user: {
+        id: loan.userId,
+        name: "",
+        email: "",
+        passwordHash: "",
+        role: "STUDENT",
+        createdAt: now,
+        updatedAt: now,
+      },
+    }));
+  }
+
   async findByUser(userId: string): Promise<LoanWithBook[]> {
     return this.loans
       .filter((loan) => loan.userId === userId)
