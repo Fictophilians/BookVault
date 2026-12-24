@@ -11,6 +11,7 @@ class FakeTokenStorage extends TokenStorage {
   FakeTokenStorage(this.token);
 
   String? token;
+  String? role = "STUDENT";
 
   @override
   Future<String?> read() async => token;
@@ -19,7 +20,16 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> write(String value) async => token = value;
 
   @override
-  Future<void> delete() async => token = null;
+  Future<String?> readRole() async => role;
+
+  @override
+  Future<void> writeRole(String value) async => role = value;
+
+  @override
+  Future<void> delete() async {
+    token = null;
+    role = null;
+  }
 }
 
 const _availableBook = Book(

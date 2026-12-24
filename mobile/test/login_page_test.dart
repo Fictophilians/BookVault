@@ -1,3 +1,4 @@
+import "package:bookvault/models/app_user.dart";
 import "package:bookvault/pages/login_page.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -15,8 +16,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: LoginPage(
-          onSuccess: (token) async {
-            capturedToken = token;
+          onSuccess: (session) async {
+            capturedToken = session.token;
           },
           authenticator: ({
             required bool isRegister,
@@ -30,7 +31,10 @@ void main() {
               "email": email,
               "password": password,
             };
-            return "fake-token";
+            return AuthSession(
+              token: "fake-token",
+              user: AppUser(id: "u1", name: name, email: email, role: "STUDENT"),
+            );
           },
         ),
       ),
@@ -65,7 +69,10 @@ void main() {
               required String name,
               required String email,
               required String password}) async =>
-              "unused",
+              AuthSession(
+                token: "unused",
+                user: AppUser(id: "u1", name: name, email: email, role: "STUDENT"),
+              ),
         ),
       ),
     );
