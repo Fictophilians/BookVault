@@ -209,3 +209,64 @@ describe("admin route guards", () => {
     assert.equal(body.loans.length, 1);
   });
 });
+
+describe("admin books", () => {
+  it("creates a book that then appears in the catalog list", async () => {
+    const res = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({
+        title: "Negeri 5 Menara",
+        author: "Ahmad Fuadi",
+        genre: "Novel",
+        copiesTotal: 2,
+      }),
+    });
+    assert.equal(res.status, 201);
+    const body = (await res.json()) as { book: { title: string; availableCopies: number } };
+    assert.equal(body.book.title, "Negeri 5 Menara");
+    assert.equal(body.book.availableCopies, 2);
+
+    const catalog = await fakeBooks.listBooks("");
+    assert.ok(catalog.some((book) => book.title === "Negeri 5 Menara"));
+  });
+
+  it("rejects a book with an empty title", async () => {
+    const res = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ title: "", author: "Y", genre: "Novel", copiesTotal: 1 }),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("refuses to drop copies below the active loan count", async () => {
+    seedLoan("book-1", "student-1", 3);
+
+    const tooLow = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 0 }),
+    });
+    assert.equal(tooLow.status, 409);
+
+    const ok = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 1 }),
+    });
+    assert.equal(ok.status, 200);
+    const body = (await ok.json()) as { book: { copiesTotal: number; availableCopies: number } };
+    assert.equal(body.book.copiesTotal, 1);
+    assert.equal(body.book.availableCopies, 0);
+  });
+
+  it("returns 404 when patching a missing book", async () => {
+    const res = await fetch(`${base}/api/admin/books/book-404`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 5 }),
+    });
+    assert.equal(res.status, 404);
+  });
+});
