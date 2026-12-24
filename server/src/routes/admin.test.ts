@@ -270,3 +270,71 @@ describe("admin books", () => {
     assert.equal(res.status, 404);
   });
 });
+
+describe("admin loans", () => {
+  it("filters loans by status including overdue", async () => {
+    const future = seedLoan("book-1", "student-1", 3);
+    const overdue = seedLoan("book-2", "student-1", -2);
+    const returned = seedLoan("book-1", "student-1", -1, true);
+
+    const overdueRes = await fetch(`${base}/api/admin/loans?status=overdue`, {
+      headers: authHeader(adminToken),
+    });
+    const overdueBody = (await overdueRes.json()) as { loans: Array<{ id: string }> };
+    assert.deepEqual(
+      overdueBody.loans.map((loan) => loan.id),
+      [overdue.id],
+    );
+
+    const activeRes = await fetch(`${base}/api/admin/loans?status=active`, {
+      headers: authHeader(adminToken),
+    });
+    const activeBody = (await activeRes.json()) as { loans: Array<{ id: string }> };
+    assert.deepEqual(
+      activeBody.loans.map((loan) => loan.id).sort(),
+      [future.id, overdue.id].sort(),
+    );
+
+    const returnedRes = await fetch(`${base}/api/admin/loans?status=returned`, {
+      headers: authHeader(adminToken),
+    });
+    const returnedBody = (await returnedRes.json()) as { loans: Array<{ id: string }> };
+    assert.deepEqual(
+      returnedBody.loans.map((loan) => loan.id),
+      [returned.id],
+    );
+
+    const allRes = await fetch(`${base}/api/admin/loans?status=banana`, {
+      headers: authHeader(adminToken),
+    });
+    const allBody = (await allRes.json()) as { loans: unknown[] };
+    assert.equal(allBody.loans.length, 3);
+  });
+
+  it("force-returns a student's overdue loan with the shared fine rule", async () => {
+    const loan = seedLoan("book-1", "student-1", -2);
+
+    const res = await fetch(`${base}/api/admin/loans/${loan.id}/return`, {
+      method: "POST",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { loan: Loan };
+    assert.equal(body.loan.fineAmount, 2000);
+    assert.equal(body.loan.returnedAt, T0.toISOString());
+
+    const again = await fetch(`${base}/api/admin/loans/${loan.id}/return`, {
+      method: "POST",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(again.status, 409);
+  });
+
+  it("returns 404 when force-returning a missing loan", async () => {
+    const res = await fetch(`${base}/api/admin/loans/loan-404/return`, {
+      method: "POST",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(res.status, 404);
+  });
+});
