@@ -28,7 +28,10 @@ app.use(
   "/api/loans",
   createLoansRouter({ loans: prismaLoanRepo, books: prismaBookRepo, jwtSecret: authSecret }),
 );
-app.use("/api/admin", createAdminRouter({ loans: prismaLoanRepo, jwtSecret: authSecret }));
+app.use(
+  "/api/admin",
+  createAdminRouter({ loans: prismaLoanRepo, books: prismaBookRepo, jwtSecret: authSecret }),
+);
 
 app.use(
   (

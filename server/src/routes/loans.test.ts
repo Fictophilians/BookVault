@@ -40,6 +40,12 @@ const fakeBooks: BookRepo = {
   async findById(id: string) {
     return books.find((book) => book.id === id) ?? null;
   },
+  async create() {
+    throw new Error("not used in loan tests");
+  },
+  async updateCopies() {
+    throw new Error("not used in loan tests");
+  },
 };
 
 class FakeLoanRepo implements LoanRepo {

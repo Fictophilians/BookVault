@@ -1,11 +1,21 @@
 import { Router } from "express";
+import { z } from "zod";
 import { requireAuth, requireRole } from "../middleware/auth.ts";
 import { computeFineAmount, type AdminLoanStatus, type LoanRepo } from "./loans.ts";
+import type { BookRepo } from "./books.ts";
+
+const createBookSchema = z.object({
+  title: z.string().trim().min(1, "Judul wajib diisi."),
+  author: z.string().trim().min(1, "Penulis wajib diisi."),
+  genre: z.string().trim().min(1, "Genre wajib diisi."),
+  copiesTotal: z.number().int().min(1, "Jumlah salinan minimal 1."),
+});
 
 const VALID_STATUSES: AdminLoanStatus[] = ["all", "active", "overdue", "returned"];
 
 export function createAdminRouter(deps: {
   loans: LoanRepo;
+  books: BookRepo;
   jwtSecret: string;
   now?: () => Date;
 }) {
@@ -13,6 +23,20 @@ export function createAdminRouter(deps: {
   const now = deps.now ?? (() => new Date());
 
   router.use(requireAuth(deps.jwtSecret), requireRole("ADMIN"));
+
+  router.post("/books", async (req, res, next) => {
+    try {
+      const parsed = createBookSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
+        return;
+      }
+      const book = await deps.books.create(parsed.data);
+      res.status(201).json({ book: { ...book, availableCopies: book.copiesTotal } });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   router.get("/loans", async (req, res, next) => {
     try {

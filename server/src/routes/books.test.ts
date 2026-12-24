@@ -42,6 +42,25 @@ const fakeRepo: BookRepo = {
   async findById(id: string) {
     return sampleBooks.find((book) => book.id === id) ?? null;
   },
+  async create(data) {
+    const now = new Date();
+    const book: BookWithAvailability = {
+      id: `book-${sampleBooks.length + 1}`,
+      ...data,
+      availableCopies: data.copiesTotal,
+      createdAt: now,
+      updatedAt: now,
+    };
+    sampleBooks.push(book);
+    return book;
+  },
+  async updateCopies(id: string, copiesTotal: number) {
+    const book = sampleBooks.find((item) => item.id === id);
+    if (!book) throw new Error("book not found");
+    book.copiesTotal = copiesTotal;
+    book.availableCopies = copiesTotal;
+    return book;
+  },
 };
 
 const app = express();

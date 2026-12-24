@@ -38,4 +38,12 @@ export const prismaBookRepo: BookRepo = {
   async findById(id: string) {
     return prisma.book.findUnique({ where: { id } });
   },
+
+  async create(data) {
+    return prisma.book.create({ data });
+  },
+
+  async updateCopies(id: string, copiesTotal: number) {
+    return prisma.book.update({ where: { id }, data: { copiesTotal } });
+  },
 };
