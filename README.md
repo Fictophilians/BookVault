@@ -40,3 +40,21 @@ Catatan:
 
 - Migrasi dijalankan dari mesin lokal terhadap database yang sama (`npm run db:deploy -w server` membaca `DIRECT_URL` dari `server/.env`) — tidak perlu migrasi otomatis saat deploy.
 - Aplikasi mobile diarahkan ke backend ini lewat `--dart-define=API_BASE_URL=https://<domain-vercel>` (tanpa suffix `/api`).
+- Deployment protection Vercel (SSO) dimatikan untuk project ini karena API-nya
+  memang publik — pengamannya JWT di level aplikasi, bukan login Vercel.
+
+Status deploy (25 Des 2026): preview pertama terverifikasi live —
+`GET /api/health` membalas `{"ok":true,"db":"up"}` dan `GET /api/books`
+mengembalikan 8 buku seed. Production menyusul dari branch `main` setelah
+PR `feat/deploy-backend → develop → main` di-merge (GitHub repo sudah
+terhubung ke project Vercel `bookvault`, production branch = `main`).
+
+Menjalankan aplikasi mobile melawan backend live:
+
+```bash
+cd mobile
+flutter run --dart-define=API_BASE_URL=https://bookvault-cqhpk3utu-team-adi3.vercel.app
+```
+
+(Ganti URL preview di atas dengan domain production setelah `main` di-deploy;
+preview URL berubah setiap deployment baru dari branch.)
