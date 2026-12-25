@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { User } from "@prisma/client";
 import { hashPassword, verifyPassword } from "../lib/password.ts";
 import { requireAuth, signAuthToken } from "../middleware/auth.ts";
+import { createRateLimiter } from "../middleware/rateLimit.ts";
 import type { UserRepo } from "../repos/users.ts";
 
 const registerSchema = z.object({
@@ -29,11 +30,15 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-export function createAuthRouter(repo: UserRepo, options: { jwtSecret: string }) {
+export function createAuthRouter(
+  repo: UserRepo,
+  options: { jwtSecret: string; rateLimit?: { limit?: number; windowMs?: number } },
+) {
   const router = Router();
   const { jwtSecret } = options;
+  const authLimiter = createRateLimiter(options.rateLimit);
 
-  router.post("/register", async (req, res, next) => {
+  router.post("/register", authLimiter, async (req, res, next) => {
     try {
       const parsed = registerSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -66,7 +71,7 @@ export function createAuthRouter(repo: UserRepo, options: { jwtSecret: string })
     }
   });
 
-  router.post("/login", async (req, res, next) => {
+  router.post("/login", authLimiter, async (req, res, next) => {
     try {
       const parsed = loginSchema.safeParse(req.body);
       if (!parsed.success) {

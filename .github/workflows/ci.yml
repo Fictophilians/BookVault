@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    env:
+      # Dummy values only: CI never touches a real database. They exist so
+      # Prisma/schema validation and the entrypoint import can run.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bookvault_ci
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/bookvault_ci
+      JWT_SECRET: ci-only-secret-not-a-real-secret
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Validate Prisma schema
+        working-directory: server
+        run: npx prisma validate
+      - name: Typecheck server
+        run: npm run lint -w server
+      - name: Test server
+        run: npm run test -w server
+      - name: Build server
+        run: npm run build -w server
+      - name: Smoke-check Vercel serverless entrypoint
+        run: >
+          node -e "import('./api/index.mjs').then(m => {
+            if (typeof m.default !== 'function') process.exit(1);
+            console.log('serverless entrypoint handler OK');
+          })"
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

@@ -6,6 +6,7 @@ import { createLoansRouter } from "./routes/loans.ts";
 import { prismaBookRepo } from "./repos/books.ts";
 import { prismaLoanRepo } from "./repos/loans.ts";
 import { prismaUserRepo } from "./repos/users.ts";
+import { prisma } from "./config/db.ts";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -17,8 +18,14 @@ if (!jwtSecret && process.env.NODE_ENV === "production") {
 
 app.use(express.json());
 
-app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "bookvault" });
+app.get("/api/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ ok: true, db: "up", service: "bookvault" });
+  } catch (error) {
+    console.error(error);
+    res.status(503).json({ ok: false, db: "down", service: "bookvault" });
+  }
 });
 
 app.use("/api/books", createBooksRouter(prismaBookRepo));
