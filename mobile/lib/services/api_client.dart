@@ -19,8 +19,9 @@ class ApiClient {
 
   /// Every request is bounded so an unreachable backend surfaces as an
   /// error state instead of spinning forever (e.g. the emulator loopback
-  /// default used on a physical device).
-  static const _requestTimeout = Duration(seconds: 15);
+  /// default used on a physical device). 30s matches the Vercel function
+  /// limit and leaves room for a cold start, which can exceed 15s.
+  static const _requestTimeout = Duration(seconds: 30);
 
   Future<http.Response> _get(Uri url, {Map<String, String>? headers}) {
     return _client.get(url, headers: headers).timeout(_requestTimeout);
