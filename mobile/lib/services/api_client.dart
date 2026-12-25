@@ -17,6 +17,25 @@ class ApiClient {
   final http.Client _client;
   final String _baseUrl;
 
+  /// Every request is bounded so an unreachable backend surfaces as an
+  /// error state instead of spinning forever (e.g. the emulator loopback
+  /// default used on a physical device).
+  static const _requestTimeout = Duration(seconds: 15);
+
+  Future<http.Response> _get(Uri url, {Map<String, String>? headers}) {
+    return _client.get(url, headers: headers).timeout(_requestTimeout);
+  }
+
+  Future<http.Response> _post(
+    Uri url, {
+    Map<String, String>? headers,
+    Object? body,
+  }) {
+    return _client
+        .post(url, headers: headers, body: body)
+        .timeout(_requestTimeout);
+  }
+
   Future<String> register(String name, String email, String password) async {
     final session = await registerSession(name, email, password);
     return session.token;
@@ -40,7 +59,7 @@ class ApiClient {
   }
 
   Future<AppUser> fetchMe(String token) async {
-    final response = await _client.get(
+    final response = await _get(
       Uri.parse("$_baseUrl/api/auth/me"),
       headers: {"Authorization": "Bearer $token"},
     );
@@ -52,7 +71,7 @@ class ApiClient {
   }
 
   Future<AuthSession> _authSession(String path, Map<String, String> body) async {
-    final response = await _client.post(
+    final response = await _post(
       Uri.parse("$_baseUrl$path"),
       headers: {"Content-Type": "application/json"},
       body: jsonEncode(body),
@@ -73,7 +92,7 @@ class ApiClient {
   }
 
   Future<Loan> borrowBook(String token, String bookId) async {
-    final response = await _client.post(
+    final response = await _post(
       Uri.parse("$_baseUrl/api/loans"),
       headers: {
         "Content-Type": "application/json",
@@ -89,7 +108,7 @@ class ApiClient {
   }
 
   Future<Loan> returnLoan(String token, String loanId) async {
-    final response = await _client.post(
+    final response = await _post(
       Uri.parse("$_baseUrl/api/loans/$loanId/return"),
       headers: {"Authorization": "Bearer $token"},
     );
@@ -101,7 +120,7 @@ class ApiClient {
   }
 
   Future<List<Loan>> fetchMyLoans(String token) async {
-    final response = await _client.get(
+    final response = await _get(
       Uri.parse("$_baseUrl/api/loans/me"),
       headers: {"Authorization": "Bearer $token"},
     );
@@ -119,7 +138,7 @@ class ApiClient {
     final uri = Uri.parse("$_baseUrl/api/admin/loans").replace(
       queryParameters: {"status": status},
     );
-    final response = await _client.get(
+    final response = await _get(
       uri,
       headers: {"Authorization": "Bearer $token"},
     );
@@ -140,7 +159,7 @@ class ApiClient {
     required String genre,
     required int copiesTotal,
   }) async {
-    final response = await _client.post(
+    final response = await _post(
       Uri.parse("$_baseUrl/api/admin/books"),
       headers: {
         "Content-Type": "application/json",
@@ -161,7 +180,7 @@ class ApiClient {
   }
 
   Future<Loan> forceReturnLoan(String token, String loanId) async {
-    final response = await _client.post(
+    final response = await _post(
       Uri.parse("$_baseUrl/api/admin/loans/$loanId/return"),
       headers: {"Authorization": "Bearer $token"},
     );
@@ -177,7 +196,7 @@ class ApiClient {
     final uri = Uri.parse("$_baseUrl/api/books").replace(
       queryParameters: trimmed.isEmpty ? null : {"q": trimmed},
     );
-    final response = await _client.get(uri);
+    final response = await _get(uri);
     if (response.statusCode != 200) {
       throw ApiException("GET /api/books failed: ${response.statusCode}");
     }
