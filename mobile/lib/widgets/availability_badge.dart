@@ -17,7 +17,7 @@ class AvailabilityBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         border: Border.all(color: color.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(BookVaultRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

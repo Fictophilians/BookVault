@@ -20,7 +20,8 @@ void main() {
     await tester.tap(find.text("Jelajahi katalog dulu"));
     await tester.pumpAndSettle();
 
-    expect(find.text("Katalog Buku"), findsOneWidget);
+    expect(find.text("MAU BACA APA HARI INI?"), findsOneWidget);
+    expect(find.text("KATALOG BUKU"), findsOneWidget);
     expect(find.text("Tidak ada buku yang cocok"), findsOneWidget);
   });
 }

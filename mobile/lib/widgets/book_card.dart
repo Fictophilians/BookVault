@@ -1,5 +1,4 @@
 import "package:flutter/material.dart";
-import "package:google_fonts/google_fonts.dart";
 
 import "../models/book.dart";
 import "../theme.dart";
@@ -23,41 +22,83 @@ String _initials(String title) {
       .join();
 }
 
+/// Numbered editorial catalog card: index + availability on top, typographic
+/// cover block, genre, title, author, and a full-width borrow action.
 class BookCard extends StatelessWidget {
-  const BookCard({super.key, required this.book, this.onBorrowTap});
+  const BookCard({
+    super.key,
+    required this.book,
+    this.index,
+    this.onBorrowTap,
+    this.fillHeight = false,
+  });
 
   final Book book;
+
+  /// Zero-based position in the catalog; rendered as a two-digit `01` label.
+  final int? index;
   final VoidCallback? onBorrowTap;
+
+  /// Stretch to a bounded parent (grid cell) and pin the action to the bottom.
+  final bool fillHeight;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final indexLabel = index == null
+        ? null
+        : (index! + 1).toString().padLeft(2, "0");
     final borrowButton = FilledButton(
       onPressed: book.isAvailable ? onBorrowTap : null,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(44),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
       child: const Text("Pinjam"),
     );
+    final spineColor = _genreSpine[book.genre] ?? BookVaultColors.spineGold;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: BookVaultColors.surface,
         border: Border.all(color: BookVaultColors.border),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(BookVaultRadii.card),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              if (indexLabel != null) ...[
+                Text(
+                  indexLabel,
+                  style: bookVaultMono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: BookVaultColors.muted,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: AvailabilityBadge(
+                    availableCopies: book.availableCopies,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Container(
-            width: 58,
-            height: 82,
+            height: 92,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: _genreSpine[book.genre] ?? BookVaultColors.spineGold,
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: const [
-                BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 2)),
-              ],
+              color: spineColor,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Stack(
               children: [
@@ -65,17 +106,21 @@ class BookCard extends StatelessWidget {
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: 7,
-                  child: ColoredBox(color: Colors.white.withValues(alpha: 0.16)),
+                  width: 8,
+                  child: ColoredBox(
+                    color: Colors.white.withValues(alpha: 0.16),
+                  ),
                 ),
                 Center(
                   child: ExcludeSemantics(
                     child: Text(
                       _initials(book.title),
-                      style: textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                        fontSize: 20,
-                        letterSpacing: 0.4,
+                      style: bookVaultSerif(
+                        fontSize: 26,
+                        color: BookVaultColors.surface,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                        height: 1,
                       ),
                     ),
                   ),
@@ -83,49 +128,51 @@ class BookCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  book.genre.toUpperCase(),
-                  style: GoogleFonts.jetBrainsMono(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 1.1,
-                    color: BookVaultColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  book.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleLarge,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  book.author,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(color: BookVaultColors.muted),
-                ),
-                const SizedBox(height: 10),
-                AvailabilityBadge(availableCopies: book.availableCopies),
-                if (onBorrowTap != null) ...[
-                  const SizedBox(height: 12),
-                  if (book.isAvailable)
-                    borrowButton
-                  else
-                    Tooltip(
-                      message: "Semua salinan sedang dipinjam",
-                      child: borrowButton,
-                    ),
-                ],
-              ],
+          const SizedBox(height: 10),
+          Text(
+            book.genre.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: bookVaultMono(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.1,
+              height: 1.2,
+              color: BookVaultColors.muted,
             ),
           ),
+          const SizedBox(height: 3),
+          Text(
+            book.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: bookVaultSerif(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              height: 1.18,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            book.author,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: BookVaultColors.muted,
+              fontSize: 13,
+              height: 1.3,
+            ),
+          ),
+          if (onBorrowTap != null) ...[
+            if (fillHeight) const Spacer() else const SizedBox(height: 10),
+            if (book.isAvailable)
+              borrowButton
+            else
+              Tooltip(
+                message: "Semua salinan sedang dipinjam",
+                child: borrowButton,
+              ),
+          ],
         ],
       ),
     );

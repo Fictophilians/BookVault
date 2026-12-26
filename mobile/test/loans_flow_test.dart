@@ -63,7 +63,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, "Pinjam").first);
+    final pinjamButton = find.widgetWithText(FilledButton, "Pinjam").first;
+    await tester.ensureVisible(pinjamButton);
+    await tester.pumpAndSettle();
+    await tester.tap(pinjamButton);
     await tester.pumpAndSettle();
     expect(find.text("Pinjam buku?"), findsOneWidget);
 

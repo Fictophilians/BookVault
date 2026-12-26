@@ -34,11 +34,18 @@ void main() {
     await tester.tap(find.text("Jelajahi katalog dulu"));
     await tester.pumpAndSettle();
 
-    expect(find.text("Katalog Buku"), findsOneWidget);
+    expect(find.text("MAU BACA APA HARI INI?"), findsOneWidget);
+    expect(find.text("KATALOG BUKU"), findsOneWidget);
+    expect(find.text("2 judul"), findsOneWidget);
     expect(find.byType(BrandMark), findsOneWidget);
     expect(find.text("Laskar Pelangi"), findsOneWidget);
+    expect(find.text("01"), findsOneWidget);
+    expect(find.text("02"), findsOneWidget);
     expect(find.textContaining("Tersedia"), findsOneWidget);
     expect(find.textContaining("Habis"), findsOneWidget);
+    for (final label in ["Beranda", "Pinjaman", "Akun"]) {
+      expect(find.text(label), findsOneWidget);
+    }
   });
 
   testWidgets("search filters books through the fetcher", (tester) async {
