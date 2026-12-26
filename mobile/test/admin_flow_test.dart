@@ -27,6 +27,12 @@ class _FakeTokenStorage extends TokenStorage {
   Future<void> writeRole(String value) async => role = value;
 
   @override
+  Future<String?> readName() async => "Admin";
+
+  @override
+  Future<void> writeName(String value) async {}
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;
@@ -139,7 +145,7 @@ void main() {
 
     await tester.tap(find.byTooltip("Panel Admin"));
     await tester.pumpAndSettle();
-    expect(find.text("Panel Admin"), findsWidgets);
+    expect(find.text("PANEL ADMIN"), findsOneWidget);
     expect(find.text("Tambah Buku"), findsOneWidget);
   });
 

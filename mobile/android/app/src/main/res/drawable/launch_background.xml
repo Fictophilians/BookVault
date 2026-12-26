@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BookVault splash: warm paper + vaulted-book mark -->
+<!-- BookVault splash: ink hero + paper vaulted-book mark -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/paper" />
+    <item android:drawable="@color/ink" />
     <item>
         <bitmap
             android:gravity="center"

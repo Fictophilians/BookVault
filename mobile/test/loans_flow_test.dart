@@ -26,6 +26,12 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> writeRole(String value) async => role = value;
 
   @override
+  Future<String?> readName() async => "Adi";
+
+  @override
+  Future<void> writeName(String value) async {}
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;
@@ -57,7 +63,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, "Pinjam").first);
+    final pinjamButton = find.widgetWithText(FilledButton, "Pinjam").first;
+    await tester.ensureVisible(pinjamButton);
+    await tester.pumpAndSettle();
+    await tester.tap(pinjamButton);
     await tester.pumpAndSettle();
     expect(find.text("Pinjam buku?"), findsOneWidget);
 
