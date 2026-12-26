@@ -62,7 +62,9 @@ void main() {
 
     expect(find.byType(BrandMark), findsOneWidget);
     expect(find.text("BookVault"), findsOneWidget);
+    expect(find.text("TEMUKAN BACAANMU"), findsOneWidget);
     expect(find.text("Selamat datang kembali"), findsOneWidget);
-    expect(find.text("Masuk"), findsNWidgets(2));
+    expect(find.widgetWithText(FilledButton, "Masuk"), findsOneWidget);
+    expect(find.text("Daftar"), findsOneWidget);
   });
 }
