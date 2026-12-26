@@ -4,6 +4,7 @@ import "../models/book.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
 import "../widgets/book_card.dart";
+import "../widgets/state_panel.dart";
 
 typedef CreateBookFn =
     Future<void> Function({
@@ -120,23 +121,6 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
     }
   }
 
-  InputDecoration _decoration(String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon),
-      filled: true,
-      fillColor: BookVaultColors.surface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: BookVaultColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: BookVaultColors.border),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -147,13 +131,19 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
         TextField(
           controller: _titleController,
           textInputAction: TextInputAction.next,
-          decoration: _decoration("Judul", Icons.book_outlined),
+          decoration: const InputDecoration(
+            labelText: "Judul",
+            prefixIcon: Icon(Icons.book_outlined),
+          ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _authorController,
           textInputAction: TextInputAction.next,
-          decoration: _decoration("Penulis", Icons.person_outline),
+          decoration: const InputDecoration(
+            labelText: "Penulis",
+            prefixIcon: Icon(Icons.person_outline),
+          ),
         ),
         const SizedBox(height: 12),
         Row(
@@ -162,7 +152,10 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
               child: TextField(
                 controller: _genreController,
                 textInputAction: TextInputAction.next,
-                decoration: _decoration("Genre", Icons.sell_outlined),
+                decoration: const InputDecoration(
+                  labelText: "Genre",
+                  prefixIcon: Icon(Icons.sell_outlined),
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -173,7 +166,10 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submit(),
-                decoration: _decoration("Salinan", Icons.copy_outlined),
+                decoration: const InputDecoration(
+                  labelText: "Salinan",
+                  prefixIcon: Icon(Icons.copy_outlined),
+                ),
               ),
             ),
           ],
@@ -193,8 +189,6 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
           onPressed: _submitting ? null : _submit,
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
-            backgroundColor: BookVaultColors.primary,
-            foregroundColor: BookVaultColors.onPrimary,
           ),
           child: _submitting
               ? const SizedBox(
@@ -208,19 +202,25 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
         Text("Katalog", style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: CircularProgressIndicator(),
+            ),
+          )
         else if (_hasError)
-          Column(
-            children: [
-              const Text("Katalog tidak bisa dimuat."),
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: _load, child: const Text("Coba lagi")),
-            ],
+          StatePanel(
+            icon: Icons.cloud_off_outlined,
+            iconColor: BookVaultColors.danger,
+            title: "Katalog tidak bisa dimuat",
+            message: "Terjadi masalah saat mengambil data katalog. Coba lagi sebentar.",
+            action: OutlinedButton(onPressed: _load, child: const Text("Coba lagi")),
           )
         else if (_books.isEmpty)
-          const Text(
-            "Belum ada buku di katalog.",
-            style: TextStyle(color: BookVaultColors.muted),
+          const StatePanel(
+            icon: Icons.library_books_outlined,
+            title: "Belum ada buku di katalog.",
+            message: "Tambahkan buku lewat formulir di atas untuk mulai mengisi rak.",
           )
         else
           for (final book in _books) ...[BookCard(book: book), const SizedBox(height: 12)],

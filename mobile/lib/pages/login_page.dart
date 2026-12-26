@@ -110,23 +110,6 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  InputDecoration _decoration(String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon),
-      filled: true,
-      fillColor: BookVaultColors.surface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: BookVaultColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: BookVaultColors.border),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -178,7 +161,10 @@ class _LoginPageState extends State<LoginPage> {
               TextField(
                 controller: _nameController,
                 textInputAction: TextInputAction.next,
-                decoration: _decoration("Nama", Icons.person_outline),
+                decoration: const InputDecoration(
+                  labelText: "Nama",
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
               ),
               const SizedBox(height: 10),
             ],
@@ -186,7 +172,10 @@ class _LoginPageState extends State<LoginPage> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              decoration: _decoration("Email", Icons.mail_outline),
+              decoration: const InputDecoration(
+                labelText: "Email",
+                prefixIcon: Icon(Icons.mail_outline),
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -194,7 +183,10 @@ class _LoginPageState extends State<LoginPage> {
               obscureText: true,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
-              decoration: _decoration("Password", Icons.lock_outline),
+              decoration: const InputDecoration(
+                labelText: "Password",
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),
@@ -211,8 +203,6 @@ class _LoginPageState extends State<LoginPage> {
               onPressed: _submitting ? null : _submit,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
-                backgroundColor: BookVaultColors.primary,
-                foregroundColor: BookVaultColors.onPrimary,
               ),
               child: _submitting
                   ? const SizedBox(
