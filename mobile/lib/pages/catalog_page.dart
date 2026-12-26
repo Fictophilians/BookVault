@@ -6,6 +6,8 @@ import "../models/book.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
 import "../widgets/book_card.dart";
+import "../widgets/brand_mark.dart";
+import "../widgets/state_panel.dart";
 
 class CatalogPage extends StatefulWidget {
   const CatalogPage({
@@ -161,59 +163,26 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Widget _buildError() {
-    return Container(
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: BookVaultColors.surface,
-        border: Border.all(color: BookVaultColors.border),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.cloud_off_outlined, size: 36, color: BookVaultColors.danger),
-          const SizedBox(height: 12),
-          Text("Katalog tidak bisa dimuat", style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          const Text(
-            "Terjadi masalah saat mengambil data buku. Coba lagi sebentar.",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: BookVaultColors.muted),
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: () => _load(_searchController.text),
-            child: const Text("Coba lagi"),
-          ),
-        ],
+    return StatePanel(
+      icon: Icons.cloud_off_outlined,
+      iconColor: BookVaultColors.danger,
+      title: "Katalog tidak bisa dimuat",
+      message: "Terjadi masalah saat mengambil data buku. Coba lagi sebentar.",
+      action: FilledButton(
+        onPressed: () => _load(_searchController.text),
+        child: const Text("Coba lagi"),
       ),
     );
   }
 
   Widget _buildEmpty() {
-    return Container(
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: BookVaultColors.surface,
-        border: Border.all(color: BookVaultColors.border),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.search_off, size: 36, color: BookVaultColors.muted),
-          const SizedBox(height: 12),
-          Text("Tidak ada buku yang cocok", style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          const Text(
-            "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: BookVaultColors.muted),
-          ),
-          const SizedBox(height: 20),
-          OutlinedButton(
-            onPressed: _resetSearch,
-            child: const Text("Lihat semua buku"),
-          ),
-        ],
+    return StatePanel(
+      icon: Icons.search_off,
+      title: "Tidak ada buku yang cocok",
+      message: "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
+      action: OutlinedButton(
+        onPressed: _resetSearch,
+        child: const Text("Lihat semua buku"),
       ),
     );
   }
@@ -222,18 +191,8 @@ class _CatalogPageState extends State<CatalogPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("BookVault"),
+        title: const BrandMark(markSize: 30, wordmarkSize: 22),
         actions: [
-          if (MediaQuery.sizeOf(context).width >= 600)
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Center(
-                child: Text(
-                  "GET /api/books",
-                  style: TextStyle(fontSize: 12, color: BookVaultColors.muted),
-                ),
-              ),
-            ),
           if (widget.isAdmin && widget.onOpenAdmin != null)
             IconButton(
               tooltip: "Panel Admin",
@@ -262,18 +221,38 @@ class _CatalogPageState extends State<CatalogPage> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
           children: [
-            Text("Katalog Buku", style: Theme.of(context).textTheme.displayLarge),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 4,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: BookVaultColors.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    "Katalog Buku",
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             const Text(
               "Cari judul atau penulis, lalu lihat salinan yang tersedia sebelum meminjam.",
-              style: TextStyle(color: BookVaultColors.muted),
+              style: TextStyle(color: BookVaultColors.muted, height: 1.45),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: "Cari judul atau penulis…",
                 prefixIcon: const Icon(Icons.search),
@@ -284,19 +263,9 @@ class _CatalogPageState extends State<CatalogPage> {
                         icon: const Icon(Icons.clear),
                         onPressed: _resetSearch,
                       ),
-                filled: true,
-                fillColor: BookVaultColors.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: BookVaultColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: BookVaultColors.border),
-                ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             if (_loading)
               _buildSkeleton()
             else if (_hasError)

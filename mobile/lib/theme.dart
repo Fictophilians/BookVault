@@ -37,6 +37,17 @@ ThemeData buildBookVaultTheme() {
     bodyColor: BookVaultColors.ink,
     displayColor: BookVaultColors.ink,
   );
+  final buttonTextStyle = GoogleFonts.inter(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
+  const buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(8)),
+  );
+  final inputBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: const BorderSide(color: BookVaultColors.border),
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -64,6 +75,59 @@ ThemeData buildBookVaultTheme() {
       backgroundColor: BookVaultColors.surface,
       foregroundColor: BookVaultColors.ink,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: BookVaultColors.primary,
+        foregroundColor: BookVaultColors.onPrimary,
+        disabledBackgroundColor: BookVaultColors.border,
+        disabledForegroundColor: BookVaultColors.muted,
+        minimumSize: const Size(64, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        shape: buttonShape,
+        textStyle: buttonTextStyle,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BookVaultColors.primary,
+        minimumSize: const Size(64, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        side: const BorderSide(color: BookVaultColors.border),
+        shape: buttonShape,
+        textStyle: buttonTextStyle,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: BookVaultColors.primary,
+        minimumSize: const Size(64, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: buttonShape,
+        textStyle: buttonTextStyle,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: BookVaultColors.surface,
+      labelStyle: const TextStyle(color: BookVaultColors.muted),
+      hintStyle: const TextStyle(color: BookVaultColors.muted),
+      prefixIconColor: BookVaultColors.muted,
+      suffixIconColor: BookVaultColors.muted,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: inputBorder,
+      enabledBorder: inputBorder,
+      focusedBorder: inputBorder.copyWith(
+        borderSide: const BorderSide(color: BookVaultColors.primary, width: 2),
+      ),
+      errorBorder: inputBorder.copyWith(
+        borderSide: const BorderSide(color: BookVaultColors.danger),
+      ),
+      focusedErrorBorder: inputBorder.copyWith(
+        borderSide: const BorderSide(color: BookVaultColors.danger, width: 2),
+      ),
     ),
   );
 }

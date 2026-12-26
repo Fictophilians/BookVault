@@ -3,6 +3,7 @@ import "package:intl/intl.dart";
 
 import "../models/loan.dart";
 import "../theme.dart";
+import "../widgets/state_panel.dart";
 
 typedef LoansFetcher = Future<List<Loan>> Function();
 typedef LoanReturner = Future<void> Function(Loan loan);
@@ -151,26 +152,25 @@ class _MyLoansPageState extends State<MyLoansPage> {
             ? const Center(child: CircularProgressIndicator())
             : _hasError
                 ? Center(
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text("Pinjaman tidak bisa dimuat."),
-                          const SizedBox(height: 16),
-                          FilledButton(onPressed: _load, child: const Text("Coba lagi")),
-                        ],
+                      child: StatePanel(
+                        icon: Icons.cloud_off_outlined,
+                        iconColor: BookVaultColors.danger,
+                        title: "Pinjaman tidak bisa dimuat",
+                        message: "Terjadi masalah saat mengambil data pinjaman. Coba lagi sebentar.",
+                        action: FilledButton(onPressed: _load, child: const Text("Coba lagi")),
                       ),
                     ),
                   )
                 : _loans.isEmpty
                     ? const Center(
-                        child: Padding(
+                        child: SingleChildScrollView(
                           padding: EdgeInsets.all(24),
-                          child: Text(
-                            "Belum ada pinjaman. Pinjam buku dari katalog untuk mulai membaca.",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: BookVaultColors.muted),
+                          child: StatePanel(
+                            icon: Icons.menu_book_outlined,
+                            title: "Belum ada pinjaman",
+                            message: "Pinjam buku dari katalog untuk mulai membaca.",
                           ),
                         ),
                       )

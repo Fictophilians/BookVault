@@ -3,6 +3,7 @@ import "package:intl/intl.dart";
 
 import "../models/loan.dart";
 import "../theme.dart";
+import "../widgets/state_panel.dart";
 
 typedef AdminLoansFetcher = Future<List<Loan>> Function(String status);
 typedef AdminLoanReturner = Future<void> Function(Loan loan);
@@ -171,6 +172,23 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
               ChoiceChip(
                 label: Text(label),
                 selected: _status == value,
+                showCheckmark: false,
+                selectedColor: BookVaultColors.accentSoft,
+                backgroundColor: BookVaultColors.surface,
+                side: BorderSide(
+                  color: _status == value
+                      ? BookVaultColors.primary
+                      : BookVaultColors.border,
+                ),
+                labelStyle: TextStyle(
+                  color: _status == value
+                      ? BookVaultColors.primary
+                      : BookVaultColors.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
                 onSelected: (selected) {
                   if (!selected) return;
                   setState(() => _status = value);
@@ -181,19 +199,25 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
         ),
         const SizedBox(height: 16),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: CircularProgressIndicator(),
+            ),
+          )
         else if (_hasError)
-          Column(
-            children: [
-              const Text("Pinjaman tidak bisa dimuat."),
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: _load, child: const Text("Coba lagi")),
-            ],
+          StatePanel(
+            icon: Icons.cloud_off_outlined,
+            iconColor: BookVaultColors.danger,
+            title: "Pinjaman tidak bisa dimuat",
+            message: "Terjadi masalah saat mengambil data pinjaman. Coba lagi sebentar.",
+            action: OutlinedButton(onPressed: _load, child: const Text("Coba lagi")),
           )
         else if (_loans.isEmpty)
-          const Text(
-            "Tidak ada pinjaman untuk filter ini.",
-            style: TextStyle(color: BookVaultColors.muted),
+          const StatePanel(
+            icon: Icons.receipt_long_outlined,
+            title: "Tidak ada pinjaman untuk filter ini.",
+            message: "Coba pilih filter lain atau muat ulang daftar pinjaman.",
           )
         else
           for (final loan in _loans) ...[_loanTile(loan), const SizedBox(height: 12)],
