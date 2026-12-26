@@ -8,8 +8,10 @@ overdue. Client mobile ada di `mobile/` (Flutter) dan backend di `server/`
 Spesifikasi produk: `docs/PRD.md` (dokumen lokal, tidak di-track Git).
 
 Status: backend live di Vercel preview; aplikasi mobile Flutter sudah terhubung
-ke backend tersebut dan mencakup login/register, katalog, pinjam/kembali, serta
-panel admin.
+ke backend tersebut dan mencakup Welcome pra-auth (dengan jelajah katalog tamu),
+login/register, katalog, pinjam/kembali, serta panel admin. Tampilan mobile
+memakai arah editorial "perpustakaan hangat": header tinta, headline Anton,
+kartu katalog bernomor, dan bottom nav Beranda/Pinjaman/Akun.
 
 ## Backend
 
@@ -29,6 +31,11 @@ berisi `mobile/` dan `server/`.
 ## Mobile
 
 Persyaratan: Flutter SDK stabil.
+
+Aset visual: logo di `mobile/assets/brand/`; foto hero Welcome/Login/Register
+dibundel lokal di `mobile/assets/photos/` (Unsplash License, kredit lengkap di
+`mobile/assets/photos/CREDITS.md`, tanpa hotlink saat runtime). Kontrak desain
+ada di `design.md` (dokumen lokal, tidak di-track Git).
 
 ```bash
 cd mobile

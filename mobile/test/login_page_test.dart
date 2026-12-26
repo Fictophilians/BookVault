@@ -21,60 +21,69 @@ void main() {
     );
   }
 
-  testWidgets("register mode submits name, email, and password and returns the token", (tester) async {
-    String? capturedToken;
-    Map<String, Object?>? capturedArgs;
+  testWidgets(
+    "register mode submits name, email, and password and returns the token",
+    (tester) async {
+      String? capturedToken;
+      Map<String, Object?>? capturedArgs;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: LoginPage(
-          onSuccess: (session) async {
-            capturedToken = session.token;
-          },
-          authenticator: ({
-            required bool isRegister,
-            required String name,
-            required String email,
-            required String password,
-          }) async {
-            capturedArgs = {
-              "isRegister": isRegister,
-              "name": name,
-              "email": email,
-              "password": password,
-            };
-            return AuthSession(
-              token: "fake-token",
-              user: AppUser(id: "u1", name: name, email: email, role: "STUDENT"),
-            );
-          },
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LoginPage(
+            onSuccess: (session) async {
+              capturedToken = session.token;
+            },
+            authenticator:
+                ({
+                  required bool isRegister,
+                  required String name,
+                  required String email,
+                  required String password,
+                }) async {
+                  capturedArgs = {
+                    "isRegister": isRegister,
+                    "name": name,
+                    "email": email,
+                    "password": password,
+                  };
+                  return AuthSession(
+                    token: "fake-token",
+                    user: AppUser(
+                      id: "u1",
+                      name: name,
+                      email: email,
+                      role: "STUDENT",
+                    ),
+                  );
+                },
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text("Daftar"));
-    await tester.pumpAndSettle();
-    expect(find.text("BUAT AKUN"), findsOneWidget);
-    expect(find.text("Buat akun baru"), findsOneWidget);
+      await tester.tap(find.text("Daftar"));
+      await tester.pumpAndSettle();
+      expect(find.text("BUAT AKUN"), findsOneWidget);
+      expect(find.text("Buat akun baru"), findsOneWidget);
 
-    final fields = find.byType(TextField);
-    expect(fields, findsNWidgets(4));
-    await tester.enterText(fields.at(0), "Adi");
-    await tester.enterText(fields.at(1), "adi@example.com");
-    await tester.enterText(fields.at(2), "rahasia123");
-    await tester.enterText(fields.at(3), "rahasia123");
-    await tester.ensureVisible(find.widgetWithText(FilledButton, "Daftar"));
-    await tester.tap(find.widgetWithText(FilledButton, "Daftar"));
-    await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      expect(fields, findsNWidgets(4));
+      await tester.enterText(fields.at(0), "Adi");
+      await tester.enterText(fields.at(1), "adi@example.com");
+      await tester.enterText(fields.at(2), "rahasia123");
+      await tester.enterText(fields.at(3), "rahasia123");
+      await tester.ensureVisible(find.widgetWithText(FilledButton, "Daftar"));
+      await tester.tap(find.widgetWithText(FilledButton, "Daftar"));
+      await tester.pumpAndSettle();
 
-    expect(capturedArgs, {
-      "isRegister": true,
-      "name": "Adi",
-      "email": "adi@example.com",
-      "password": "rahasia123",
-    });
-    expect(capturedToken, "fake-token");
-  });
+      expect(capturedArgs, {
+        "isRegister": true,
+        "name": "Adi",
+        "email": "adi@example.com",
+        "password": "rahasia123",
+      });
+      expect(capturedToken, "fake-token");
+    },
+  );
 
   testWidgets("login mode submits email and password", (tester) async {
     Map<String, Object?>? capturedArgs;
@@ -82,23 +91,29 @@ void main() {
       MaterialApp(
         home: LoginPage(
           onSuccess: (_) async {},
-          authenticator: ({
-            required bool isRegister,
-            required String name,
-            required String email,
-            required String password,
-          }) async {
-            capturedArgs = {
-              "isRegister": isRegister,
-              "name": name,
-              "email": email,
-              "password": password,
-            };
-            return AuthSession(
-              token: "token",
-              user: AppUser(id: "u1", name: "Adi", email: email, role: "STUDENT"),
-            );
-          },
+          authenticator:
+              ({
+                required bool isRegister,
+                required String name,
+                required String email,
+                required String password,
+              }) async {
+                capturedArgs = {
+                  "isRegister": isRegister,
+                  "name": name,
+                  "email": email,
+                  "password": password,
+                };
+                return AuthSession(
+                  token: "token",
+                  user: AppUser(
+                    id: "u1",
+                    name: "Adi",
+                    email: email,
+                    role: "STUDENT",
+                  ),
+                );
+              },
         ),
       ),
     );
@@ -118,7 +133,9 @@ void main() {
     });
   });
 
-  testWidgets("shows a validation error for a short register password", (tester) async {
+  testWidgets("shows a validation error for a short register password", (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: LoginPage(onSuccess: (_) async {}, authenticator: unusedAuth),
@@ -139,24 +156,32 @@ void main() {
     expect(find.text("Password minimal 8 karakter."), findsOneWidget);
   });
 
-  testWidgets("register rejects mismatched password confirmation", (tester) async {
+  testWidgets("register rejects mismatched password confirmation", (
+    tester,
+  ) async {
     var authCalled = false;
     await tester.pumpWidget(
       MaterialApp(
         home: LoginPage(
           onSuccess: (_) async {},
-          authenticator: ({
-            required bool isRegister,
-            required String name,
-            required String email,
-            required String password,
-          }) async {
-            authCalled = true;
-            return AuthSession(
-              token: "unused",
-              user: AppUser(id: "u1", name: name, email: email, role: "STUDENT"),
-            );
-          },
+          authenticator:
+              ({
+                required bool isRegister,
+                required String name,
+                required String email,
+                required String password,
+              }) async {
+                authCalled = true;
+                return AuthSession(
+                  token: "unused",
+                  user: AppUser(
+                    id: "u1",
+                    name: name,
+                    email: email,
+                    role: "STUDENT",
+                  ),
+                );
+              },
         ),
       ),
     );
@@ -176,7 +201,9 @@ void main() {
     expect(authCalled, isFalse);
   });
 
-  testWidgets("password visibility toggle reveals and hides the field", (tester) async {
+  testWidgets("password visibility toggle reveals and hides the field", (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: LoginPage(onSuccess: (_) async {}, authenticator: unusedAuth),
@@ -197,7 +224,9 @@ void main() {
     expect(passwordField().obscureText, isTrue);
   });
 
-  testWidgets("register layout scrolls without overflow on a narrow phone", (tester) async {
+  testWidgets("register layout scrolls without overflow on a narrow phone", (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -213,5 +242,43 @@ void main() {
 
     expect(find.text("Ulangi password"), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("register requires a name before submitting", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(onSuccess: (_) async {}, authenticator: unusedAuth),
+      ),
+    );
+
+    await tester.tap(find.text("Daftar"));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, "Daftar"));
+    await tester.tap(find.widgetWithText(FilledButton, "Daftar"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Nama wajib diisi."), findsOneWidget);
+  });
+
+  testWidgets("footer link switches register back to login", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(onSuccess: (_) async {}, authenticator: unusedAuth),
+      ),
+    );
+
+    await tester.tap(find.text("Daftar"));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(4));
+    expect(find.text("Sudah punya akun?"), findsOneWidget);
+
+    await tester.ensureVisible(find.text("Masuk"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Masuk"));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.text("Belum punya akun?"), findsOneWidget);
+    expect(find.text("TEMUKAN BACAANMU"), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, "Masuk"), findsOneWidget);
   });
 }

@@ -18,11 +18,18 @@ void main() {
 }
 
 class BookVaultApp extends StatefulWidget {
-  const BookVaultApp({super.key, this.booksFetcher, this.tokenStorage, this.borrowBookOverride});
+  const BookVaultApp({
+    super.key,
+    this.booksFetcher,
+    this.tokenStorage,
+    this.borrowBookOverride,
+    this.authenticator,
+  });
 
   final BooksFetcher? booksFetcher;
   final TokenStorage? tokenStorage;
   final Future<void> Function(Book book)? borrowBookOverride;
+  final Authenticator? authenticator;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -76,6 +83,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
     await _navigatorKey.currentState!.push(
       MaterialPageRoute<void>(
         builder: (context) => LoginPage(
+          authenticator: widget.authenticator,
           onSuccess: (AuthSession session) async {
             try {
               await _tokenStorage.write(session.token);
@@ -142,14 +150,18 @@ class _BookVaultAppState extends State<BookVaultApp> {
         builder: (context) => AdminPage(
           booksFetcher: (search) => client.fetchBooks(search),
           createBook:
-              ({required title, required author, required genre, required copiesTotal}) =>
-                  client.createAdminBook(
-                    token,
-                    title: title,
-                    author: author,
-                    genre: genre,
-                    copiesTotal: copiesTotal,
-                  ),
+              ({
+                required title,
+                required author,
+                required genre,
+                required copiesTotal,
+              }) => client.createAdminBook(
+                token,
+                title: title,
+                author: author,
+                genre: genre,
+                copiesTotal: copiesTotal,
+              ),
           loansFetcher: (status) => client.fetchAdminLoans(token, status),
           onForceReturn: (loan) => client.forceReturnLoan(token, loan.id),
         ),

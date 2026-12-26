@@ -1,17 +1,50 @@
-# bookvault
+# BookVault Mobile (Flutter)
 
-A new Flutter project.
+Klien mobile BookVault untuk perpustakaan sekolah: katalog yang bisa dicari
+tamu maupun pengguna login, peminjaman 7 hari dengan maksimal 3 pinjaman aktif
+dan denda Rp1.000 per hari telat, serta panel admin untuk katalog dan pinjaman
+bermasalah.
 
-## Getting Started
+## Menjalankan
 
-This project is a starting point for a Flutter application.
+Persyaratan: Flutter SDK stabil.
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Base URL default ada di `lib/config/api_config.dart` dan sudah mengarah ke
+backend live. Override bila perlu:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter run --dart-define=API_BASE_URL=https://<domain-backend>
+```
+
+Nilai `API_BASE_URL` tidak memakai suffix `/api`.
+
+## Struktur singkat
+
+- `lib/main.dart` - shell aplikasi: sesi tersimpan, Welcome pra-auth, alur
+  tamu, navigasi Login/Pinjaman/Admin.
+- `lib/pages/` - Welcome, Login/Register, Beranda (katalog), Pinjaman Saya,
+  Panel Admin.
+- `lib/widgets/` - `BookCard`, `SectionLabel`, `VaultPageHeader`, `StatePanel`,
+  `BrandMark`, `AvailabilityBadge`.
+- `lib/services/` - `ApiClient` (HTTP + JWT Bearer) dan `TokenStorage`
+  (token, role, nama di secure storage).
+- `lib/theme.dart` - token warna, tipografi Anton/Fraunces/Inter/JetBrains
+  Mono, radius, dan tema komponen.
+
+## Aset visual
+
+- `assets/brand/` - logo dan mark BookVault (lihat `assets/brand/README.md`).
+- `assets/photos/` - foto hero Welcome/Login/Register, dibundel lokal dengan
+  Unsplash License; kredit di `assets/photos/CREDITS.md`.
+
+## Catatan rilis
+
+Hanya build debug yang sudah diverifikasi di perangkat fisik. Rilis production
+(`main`) masih ditahan; backend preview dipakai untuk pengujian mobile.
