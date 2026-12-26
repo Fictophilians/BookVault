@@ -6,6 +6,8 @@ import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:google_fonts/google_fonts.dart";
 
+import "support/fake_token_storage.dart";
+
 const _books = [
   Book(id: "1", title: "Laskar Pelangi", author: "Andrea Hirata", genre: "Novel", copiesTotal: 3, availableCopies: 2),
   Book(id: "2", title: "Bumi Manusia", author: "Pramoedya Ananta Toer", genre: "Novel Sejarah", copiesTotal: 2, availableCopies: 0),
@@ -27,7 +29,9 @@ void main() {
   });
 
   testWidgets("shows books with availability badges", (tester) async {
-    await tester.pumpWidget(BookVaultApp(booksFetcher: _fakeFetch));
+    await tester.pumpWidget(BookVaultApp(booksFetcher: _fakeFetch, tokenStorage: FakeTokenStorage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Jelajahi katalog dulu"));
     await tester.pumpAndSettle();
 
     expect(find.text("Katalog Buku"), findsOneWidget);
@@ -38,7 +42,9 @@ void main() {
   });
 
   testWidgets("search filters books through the fetcher", (tester) async {
-    await tester.pumpWidget(BookVaultApp(booksFetcher: _fakeFetch));
+    await tester.pumpWidget(BookVaultApp(booksFetcher: _fakeFetch, tokenStorage: FakeTokenStorage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Jelajahi katalog dulu"));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), "bumi");
@@ -50,7 +56,9 @@ void main() {
   });
 
   testWidgets("shows an error state when fetching fails", (tester) async {
-    await tester.pumpWidget(BookVaultApp(booksFetcher: _failingFetch));
+    await tester.pumpWidget(BookVaultApp(booksFetcher: _failingFetch, tokenStorage: FakeTokenStorage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Jelajahi katalog dulu"));
     await tester.pumpAndSettle();
 
     expect(find.byType(StatePanel), findsOneWidget);

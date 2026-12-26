@@ -14,6 +14,7 @@ class CatalogPage extends StatefulWidget {
     super.key,
     this._fetcher,
     this.isLoggedIn = false,
+    this.userName,
     this.onLoginTap,
     this.onLogout,
     this.onBorrow,
@@ -24,6 +25,7 @@ class CatalogPage extends StatefulWidget {
 
   final BooksFetcher? _fetcher;
   final bool isLoggedIn;
+  final String? userName;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;

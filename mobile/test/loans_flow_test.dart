@@ -26,6 +26,12 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> writeRole(String value) async => role = value;
 
   @override
+  Future<String?> readName() async => "Adi";
+
+  @override
+  Future<void> writeName(String value) async {}
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;

@@ -2,6 +2,8 @@ import "package:bookvault/main.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:google_fonts/google_fonts.dart";
 
+import "support/fake_token_storage.dart";
+
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -9,8 +11,13 @@ void main() {
 
   testWidgets("shows the catalog with an empty state when there are no books", (tester) async {
     await tester.pumpWidget(
-      BookVaultApp(booksFetcher: (search) async => []),
+      BookVaultApp(
+        booksFetcher: (search) async => [],
+        tokenStorage: FakeTokenStorage(),
+      ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Jelajahi katalog dulu"));
     await tester.pumpAndSettle();
 
     expect(find.text("Katalog Buku"), findsOneWidget);

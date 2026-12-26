@@ -6,6 +6,7 @@ class TokenStorage {
 
   static const _key = "bookvault_token";
   static const _roleKey = "bookvault_role";
+  static const _nameKey = "bookvault_name";
 
   final FlutterSecureStorage _storage;
 
@@ -17,8 +18,13 @@ class TokenStorage {
 
   Future<void> writeRole(String role) => _storage.write(key: _roleKey, value: role);
 
+  Future<String?> readName() => _storage.read(key: _nameKey);
+
+  Future<void> writeName(String name) => _storage.write(key: _nameKey, value: name);
+
   Future<void> delete() async {
     await _storage.delete(key: _key);
     await _storage.delete(key: _roleKey);
+    await _storage.delete(key: _nameKey);
   }
 }

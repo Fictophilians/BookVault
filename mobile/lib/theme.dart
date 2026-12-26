@@ -15,6 +15,7 @@ abstract final class BookVaultColors {
   static const accentSoft = Color(0xFFE9EFEA);
   static const success = Color(0xFF15803D);
   static const warning = Color(0xFFB45309);
+  static const brassBright = Color(0xFFF0B45A);
   static const danger = Color(0xFFB3261E);
 
   static const spineNovel = Color(0xFF8A5A33);
