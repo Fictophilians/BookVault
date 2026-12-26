@@ -299,6 +299,13 @@ class _LoginPageState extends State<LoginPage> {
               ),
               TextButton(
                 onPressed: _submitting ? null : _switchMode,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 10,
+                  ),
+                  minimumSize: const Size(44, 44),
+                ),
                 child: Text(register ? "Masuk" : "Daftar"),
               ),
             ],
@@ -378,8 +385,8 @@ class _AuthHero extends StatelessWidget {
               end: Alignment.bottomCenter,
               stops: const [0, 0.45, 1],
               colors: [
-                ink.withValues(alpha: 0.62),
-                ink.withValues(alpha: 0.42),
+                ink.withValues(alpha: 0.72),
+                ink.withValues(alpha: 0.44),
                 ink.withValues(alpha: 0.90),
               ],
             ),
