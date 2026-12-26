@@ -66,6 +66,9 @@ flutter:
     - assets/brand/bookvault-mark-paper-1024.png
     - assets/brand/bookvault-mark-ink-1024.png
     - assets/brand/bookvault-logo-1600.png
+    - assets/photos/welcome-library.jpg
+    - assets/photos/auth-login-reading.jpg
+    - assets/photos/auth-register-shelves.jpg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
