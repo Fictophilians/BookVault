@@ -1,24 +1,52 @@
 # BookVault
 
-Aplikasi web full-stack untuk pencatatan peminjaman buku perpustakaan sekolah:
-katalog yang bisa dicari, peminjaman per pengguna dengan tenggat dan denda,
-serta panel admin untuk katalog dan daftar overdue.
+Aplikasi perpustakaan sekolah: katalog buku yang bisa dicari, peminjaman per
+pengguna dengan tenggat dan denda, serta panel admin untuk katalog dan daftar
+overdue. Client mobile ada di `mobile/` (Flutter) dan backend di `server/`
+(Express + TypeScript + Prisma + PostgreSQL).
 
-Spesifikasi produk: [docs/PRD.md](docs/PRD.md)
+Spesifikasi produk: `docs/PRD.md` (dokumen lokal, tidak di-track Git).
 
-Status: fondasi awal — scaffold client/server dan health check selesai.
+Status: backend live di Vercel preview; aplikasi mobile Flutter sudah terhubung
+ke backend tersebut dan mencakup login/register, katalog, pinjam/kembali, serta
+panel admin.
 
-## Menjalankan
+## Backend
 
 Persyaratan: Node.js 24.
 
 ```bash
 npm install
-npm run dev        # client (:5173) + server (:4000) sekaligus
-npm run build      # build server lalu client
+npm run dev        # server lokal (:4000)
+npm run build      # build server ke dist/
+npm run lint       # typecheck server
+npm test           # test server
 ```
 
-Client mem-proxy `/api` ke server lokal, jadi health check tampil di halaman utama.
+Folder `client/` web lama (React/Vite) sudah dipensiunkan; repo ini hanya
+berisi `mobile/` dan `server/`.
+
+## Mobile
+
+Persyaratan: Flutter SDK stabil.
+
+```bash
+cd mobile
+flutter pub get
+flutter analyze
+flutter test
+flutter run        # default API base URL sudah mengarah ke backend live
+```
+
+Base URL default ada di `mobile/lib/config/api_config.dart`. Bisa dioverride saat
+butuh environment lain:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://<domain-backend>
+```
+
+Nilai `API_BASE_URL` tidak memakai suffix `/api`; client menambahkan path API
+sendiri.
 
 ## Deploy Backend (Vercel)
 
@@ -39,22 +67,12 @@ nilai aslinya jangan pernah di-commit):
 Catatan:
 
 - Migrasi dijalankan dari mesin lokal terhadap database yang sama (`npm run db:deploy -w server` membaca `DIRECT_URL` dari `server/.env`) — tidak perlu migrasi otomatis saat deploy.
-- Aplikasi mobile diarahkan ke backend ini lewat `--dart-define=API_BASE_URL=https://<domain-vercel>` (tanpa suffix `/api`).
 - Deployment protection Vercel (SSO) dimatikan untuk project ini karena API-nya
   memang publik — pengamannya JWT di level aplikasi, bukan login Vercel.
 
-Status deploy (25 Des 2026): preview pertama terverifikasi live —
+Status deploy (25 Des 2026): preview terverifikasi live —
 `GET /api/health` membalas `{"ok":true,"db":"up"}` dan `GET /api/books`
-mengembalikan 8 buku seed. Production menyusul dari branch `main` setelah
-PR `feat/deploy-backend → develop → main` di-merge (GitHub repo sudah
-terhubung ke project Vercel `bookvault`, production branch = `main`).
-
-Menjalankan aplikasi mobile melawan backend live:
-
-```bash
-cd mobile
-flutter run --dart-define=API_BASE_URL=https://bookvault-cqhpk3utu-team-adi3.vercel.app
-```
-
-(Ganti URL preview di atas dengan domain production setelah `main` di-deploy;
-preview URL berubah setiap deployment baru dari branch.)
+mengembalikan 8 buku seed. URL preview yang sedang dipakai mobile:
+`https://bookvault-ht1x8xx49-team-adi3.vercel.app`. Production menyusul dari
+branch `main` setelah PR `develop → main` di-merge (GitHub repo sudah terhubung
+ke project Vercel `bookvault`, production branch = `main`).
