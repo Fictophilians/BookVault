@@ -145,7 +145,7 @@ void main() {
 
     await tester.tap(find.byTooltip("Panel Admin"));
     await tester.pumpAndSettle();
-    expect(find.text("Panel Admin"), findsWidgets);
+    expect(find.text("PANEL ADMIN"), findsOneWidget);
     expect(find.text("Tambah Buku"), findsOneWidget);
   });
 

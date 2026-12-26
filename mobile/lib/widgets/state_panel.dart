@@ -29,7 +29,7 @@ class StatePanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: BookVaultColors.surface,
         border: Border.all(color: BookVaultColors.border),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(BookVaultRadii.card),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -47,18 +47,23 @@ class StatePanel extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
+            style: bookVaultSerif(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: BookVaultColors.muted, height: 1.45),
+            style: const TextStyle(
+              color: BookVaultColors.muted,
+              fontSize: 13.5,
+              height: 1.45,
+            ),
           ),
-          if (action != null) ...[
-            const SizedBox(height: 18),
-            action!,
-          ],
+          if (action != null) ...[const SizedBox(height: 18), action!],
         ],
       ),
     );

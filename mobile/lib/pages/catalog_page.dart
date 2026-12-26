@@ -52,7 +52,8 @@ class CatalogPage extends StatefulWidget {
 }
 
 class _CatalogPageState extends State<CatalogPage> {
-  late final BooksFetcher _fetchBooks = widget._fetcher ?? ApiClient().fetchBooks;
+  late final BooksFetcher _fetchBooks =
+      widget._fetcher ?? ApiClient().fetchBooks;
   final _searchController = TextEditingController();
 
   List<Book> _books = const [];
@@ -158,7 +159,9 @@ class _CatalogPageState extends State<CatalogPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Pinjam buku?"),
-        content: Text("${book.title} akan dipinjam dengan tenggat kembali 7 hari."),
+        content: Text(
+          "${book.title} akan dipinjam dengan tenggat kembali 7 hari.",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -176,15 +179,15 @@ class _CatalogPageState extends State<CatalogPage> {
     try {
       await onBorrow(book);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Buku berhasil dipinjam.")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Buku berhasil dipinjam.")));
       await _load(_searchController.text);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -227,7 +230,8 @@ class _CatalogPageState extends State<CatalogPage> {
     return StatePanel(
       icon: Icons.search_off,
       title: "Tidak ada buku yang cocok",
-      message: "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
+      message:
+          "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
       action: OutlinedButton(
         onPressed: _resetSearch,
         child: const Text("Lihat semua buku"),
@@ -275,64 +279,84 @@ class _CatalogPageState extends State<CatalogPage> {
             final crossAxisCount = contentWidth >= 860
                 ? 3
                 : width >= 352
-                    ? 2
-                    : 1;
-            return ListView(
-              padding: EdgeInsets.zero,
+                ? 2
+                : 1;
+            final topInset = MediaQuery.paddingOf(context).top;
+            return Stack(
               children: [
-                _HomeHeader(
-                  greetingName: greetingName,
-                  isLoggedIn: widget.isLoggedIn,
-                  isAdmin: widget.isAdmin,
-                  onOpenAdmin: widget.onOpenAdmin,
-                  onLoginTap: widget.onLoginTap,
-                  onLogout: widget.onLogout,
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 28),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextField(
-                            controller: _searchController,
-                            onChanged: _onSearchChanged,
-                            textInputAction: TextInputAction.search,
-                            decoration: InputDecoration(
-                              hintText: "Cari judul atau penulis…",
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: _searchController.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: "Hapus pencarian",
-                                      icon: const Icon(Icons.clear),
-                                      onPressed: _resetSearch,
-                                    ),
-                            ),
+                ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    _HomeHeader(
+                      greetingName: greetingName,
+                      isLoggedIn: widget.isLoggedIn,
+                      isAdmin: widget.isAdmin,
+                      onOpenAdmin: widget.onOpenAdmin,
+                      onLoginTap: widget.onLoginTap,
+                      onLogout: widget.onLogout,
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontal,
+                        20,
+                        horizontal,
+                        28,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1120),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextField(
+                                controller: _searchController,
+                                onChanged: _onSearchChanged,
+                                textInputAction: TextInputAction.search,
+                                decoration: InputDecoration(
+                                  hintText: "Cari judul atau penulis…",
+                                  prefixIcon: const Icon(Icons.search),
+                                  suffixIcon: _searchController.text.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: "Hapus pencarian",
+                                          icon: const Icon(Icons.clear),
+                                          onPressed: _resetSearch,
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              SectionLabel(
+                                label: "Katalog Buku",
+                                trailing: _loading || _hasError
+                                    ? null
+                                    : "${_books.length} judul",
+                              ),
+                              const SizedBox(height: 12),
+                              if (_loading)
+                                _buildSkeleton(crossAxisCount)
+                              else if (_hasError)
+                                _buildError()
+                              else if (_books.isEmpty)
+                                _buildEmpty()
+                              else
+                                _buildGrid(crossAxisCount),
+                            ],
                           ),
-                          const SizedBox(height: 20),
-                          SectionLabel(
-                            label: "Katalog Buku",
-                            trailing: _loading || _hasError
-                                ? null
-                                : "${_books.length} judul",
-                          ),
-                          const SizedBox(height: 12),
-                          if (_loading)
-                            _buildSkeleton(crossAxisCount)
-                          else if (_hasError)
-                            _buildError()
-                          else if (_books.isEmpty)
-                            _buildEmpty()
-                          else
-                            _buildGrid(crossAxisCount),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
+                if (topInset > 0)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: topInset,
+                    child: const IgnorePointer(
+                      child: ColoredBox(color: BookVaultColors.ink),
+                    ),
+                  ),
               ],
             );
           },

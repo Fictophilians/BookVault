@@ -25,7 +25,9 @@ class SectionLabel extends StatelessWidget {
           width: 4,
           height: 18,
           decoration: BoxDecoration(
-            color: onInk ? BookVaultColors.brassBright : BookVaultColors.primary,
+            color: onInk
+                ? BookVaultColors.brassBright
+                : BookVaultColors.primary,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
