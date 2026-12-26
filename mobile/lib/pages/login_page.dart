@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "../models/app_user.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
+import "../widgets/brand_mark.dart";
 
 typedef Authenticator =
     Future<AuthSession> Function({
@@ -129,21 +130,35 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("BookVault")),
+      appBar: AppBar(
+        backgroundColor: BookVaultColors.paper,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
           children: [
+            const Center(
+              child: BrandMark(markSize: 54, wordmarkSize: 28),
+            ),
+            const SizedBox(height: 18),
             Text(
-              _isRegister ? "Buat akun" : "Masuk",
-              style: Theme.of(context).textTheme.displayLarge,
+              _isRegister ? "Buat akun baru" : "Selamat datang kembali",
+              style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                fontSize: 28,
+                height: 1.15,
+              ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              "Masuk untuk meminjam buku dan melacak pinjamanmu.",
-              style: TextStyle(color: BookVaultColors.muted),
+            const SizedBox(height: 6),
+            Text(
+              _isRegister
+                  ? "Daftar untuk mulai meminjam koleksi perpustakaan."
+                  : "Masuk untuk meminjam buku dan melacak pinjamanmu.",
+              style: const TextStyle(color: BookVaultColors.muted),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -158,14 +173,14 @@ class _LoginPageState extends State<LoginPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
             if (_isRegister) ...[
               TextField(
                 controller: _nameController,
                 textInputAction: TextInputAction.next,
                 decoration: _decoration("Nama", Icons.person_outline),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
             ],
             TextField(
               controller: _emailController,
@@ -173,7 +188,7 @@ class _LoginPageState extends State<LoginPage> {
               textInputAction: TextInputAction.next,
               decoration: _decoration("Email", Icons.mail_outline),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             TextField(
               controller: _passwordController,
               obscureText: true,
@@ -182,7 +197,7 @@ class _LoginPageState extends State<LoginPage> {
               decoration: _decoration("Password", Icons.lock_outline),
             ),
             if (_error != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Semantics(
                 liveRegion: true,
                 child: Text(
@@ -191,11 +206,11 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             FilledButton(
               onPressed: _submitting ? null : _submit,
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
+                minimumSize: const Size.fromHeight(48),
                 backgroundColor: BookVaultColors.primary,
                 foregroundColor: BookVaultColors.onPrimary,
               ),
