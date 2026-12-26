@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1108 320" role="img" aria-label="BookVault">
+  <defs>
+    <g id="bv-leaf"><path d="M248 108 C174 132 108 200 100 300 L100 402 C148 398 202 412 248 436 Z"/></g>
+    <mask id="bv-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF"/>
+      <g fill="none" stroke="#000000" stroke-width="9" stroke-linecap="round">
+      <path d="M128 374 C166 372 202 382 230 396"/>
+      <path d="M128 346 C166 344 202 354 230 368"/>
+      <path d="M384 374 C346 372 310 382 282 396"/>
+      <path d="M384 346 C346 344 310 354 282 368"/>
+    </g>
+    </mask>
+  </defs>
+  <g transform="translate(8 16) scale(0.56)">
+    <g mask="url(#bv-cut)" fill="#0F766E">
+      <use href="#bv-leaf"/>
+      <use href="#bv-leaf" transform="translate(512 0) scale(-1 1)"/>
+    </g>
+    <circle cx="256" cy="324" r="27" fill="#B45309"/>
+  </g>
+  <text x="312" y="214" font-family="Fraunces, Georgia, serif" font-weight="600" font-size="188" letter-spacing="-4" fill="#1C1917">BookVault</text>
+</svg>

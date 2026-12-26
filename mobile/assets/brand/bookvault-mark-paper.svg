@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BookVault">
+  <defs>
+    <path id="leaf" d="M248 108 C174 132 108 200 100 300 L100 402 C148 398 202 412 248 436 Z"/>
+    <mask id="page-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF"/>
+      <g fill="none" stroke="#000000" stroke-width="9" stroke-linecap="round">
+      <path d="M128 374 C166 372 202 382 230 396"/>
+      <path d="M128 346 C166 344 202 354 230 368"/>
+      <path d="M384 374 C346 372 310 382 282 396"/>
+      <path d="M384 346 C346 344 310 354 282 368"/>
+    </g>
+    </mask>
+  </defs>
+  <g mask="url(#page-cut)" fill="#FAF6EF">
+    <use href="#leaf"/>
+    <use href="#leaf" transform="translate(512 0) scale(-1 1)"/>
+  </g>
+  <circle cx="256" cy="324" r="27" fill="#F0B45A"/>
+</svg>
