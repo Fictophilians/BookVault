@@ -1,5 +1,7 @@
 import "package:bookvault/main.dart";
 import "package:bookvault/models/book.dart";
+import "package:bookvault/widgets/brand_mark.dart";
+import "package:bookvault/widgets/state_panel.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:google_fonts/google_fonts.dart";
@@ -29,6 +31,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Katalog Buku"), findsOneWidget);
+    expect(find.byType(BrandMark), findsOneWidget);
     expect(find.text("Laskar Pelangi"), findsOneWidget);
     expect(find.textContaining("Tersedia"), findsOneWidget);
     expect(find.textContaining("Habis"), findsOneWidget);
@@ -50,6 +53,7 @@ void main() {
     await tester.pumpWidget(BookVaultApp(booksFetcher: _failingFetch));
     await tester.pumpAndSettle();
 
+    expect(find.byType(StatePanel), findsOneWidget);
     expect(find.text("Katalog tidak bisa dimuat"), findsOneWidget);
     expect(find.text("Coba lagi"), findsOneWidget);
   });

@@ -32,6 +32,11 @@ class BookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final borrowButton = FilledButton(
+      onPressed: book.isAvailable ? onBorrowTap : null,
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+      child: const Text("Pinjam"),
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -44,21 +49,38 @@ class BookCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 56,
-            height: 74,
-            alignment: Alignment.center,
+            width: 58,
+            height: 82,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: _genreSpine[book.genre] ?? BookVaultColors.spineGold,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(6),
               boxShadow: const [
                 BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 2)),
               ],
             ),
-            child: ExcludeSemantics(
-              child: Text(
-                _initials(book.title),
-                style: textTheme.titleLarge?.copyWith(color: Colors.white),
-              ),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 7,
+                  child: ColoredBox(color: Colors.white.withValues(alpha: 0.16)),
+                ),
+                Center(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      _initials(book.title),
+                      style: textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontSize: 20,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 14),
@@ -69,13 +91,13 @@ class BookCard extends StatelessWidget {
                 Text(
                   book.genre.toUpperCase(),
                   style: GoogleFonts.jetBrainsMono(
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w500,
                     letterSpacing: 1.1,
                     color: BookVaultColors.muted,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   book.title,
                   maxLines: 2,
@@ -93,15 +115,13 @@ class BookCard extends StatelessWidget {
                 AvailabilityBadge(availableCopies: book.availableCopies),
                 if (onBorrowTap != null) ...[
                   const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: book.isAvailable ? onBorrowTap : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: BookVaultColors.primary,
-                      foregroundColor: BookVaultColors.onPrimary,
-                      minimumSize: const Size.fromHeight(44),
+                  if (book.isAvailable)
+                    borrowButton
+                  else
+                    Tooltip(
+                      message: "Semua salinan sedang dipinjam",
+                      child: borrowButton,
                     ),
-                    child: const Text("Pinjam"),
-                  ),
                 ],
               ],
             ),
