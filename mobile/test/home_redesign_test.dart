@@ -183,7 +183,7 @@ void main() {
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();
     expect(find.text("Adi Setio"), findsOneWidget);
-    expect(find.text("SISWA"), findsOneWidget);
+    expect(find.text("ANGGOTA"), findsOneWidget);
     expect(find.text("ad***@example.com"), findsOneWidget);
     expect(find.text("adi.setio.pribadi@example.com"), findsNothing);
     expect(find.text("Panel Admin"), findsNothing);
@@ -192,6 +192,10 @@ void main() {
     await tester.ensureVisible(find.text("Keluar"));
     await tester.pumpAndSettle();
     await tester.tap(find.text("Keluar"));
+    await tester.pumpAndSettle();
+    expect(find.text("Keluar dari BookVault?"), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, "Keluar"));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(storage.token, isNull);
@@ -215,7 +219,7 @@ void main() {
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();
     expect(find.text("Pembaca"), findsOneWidget);
-    expect(find.text("SISWA"), findsOneWidget);
+    expect(find.text("ANGGOTA"), findsOneWidget);
     expect(find.text("Email belum tersedia"), findsOneWidget);
   });
 

@@ -180,6 +180,10 @@ void main() {
 
     await tester.tap(find.byTooltip("Keluar"));
     await tester.pumpAndSettle();
+    expect(find.text("Keluar dari BookVault?"), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, "Keluar"));
+    await tester.pumpAndSettle();
 
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(storage.token, isNull);

@@ -250,6 +250,35 @@ class _CatalogPageState extends State<CatalogPage> {
     }
   }
 
+  Future<void> _confirmLogout() async {
+    final onLogout = widget.onLogout;
+    if (onLogout == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Keluar dari BookVault?"),
+        content: const Text(
+          "Kamu tetap bisa menjelajahi katalog sebagai tamu setelah keluar.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text("Batal"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: BookVaultColors.danger,
+              foregroundColor: BookVaultColors.onPrimary,
+            ),
+            child: const Text("Keluar"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) onLogout.call();
+  }
+
   Widget _buildLoansTab() {
     return MyLoansTab(
       loans: _loansList,
@@ -286,7 +315,7 @@ class _CatalogPageState extends State<CatalogPage> {
           : () => _showGuestPrompt(kind: _GuestPromptKind.loans),
       onOpenAdmin: widget.onOpenAdmin,
       onLoginTap: widget.onLoginTap,
-      onLogout: widget.onLogout,
+      onLogout: _confirmLogout,
     );
   }
 
@@ -317,7 +346,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   isAdmin: widget.isAdmin,
                   onOpenAdmin: widget.onOpenAdmin,
                   onLoginTap: widget.onLoginTap,
-                  onLogout: widget.onLogout,
+                  onLogout: _confirmLogout,
                   onBorrow: widget.onBorrow,
                   onGuestBorrow: (book) => _showGuestPrompt(
                     kind: _GuestPromptKind.borrow,
