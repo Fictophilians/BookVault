@@ -29,12 +29,14 @@ Nilai `API_BASE_URL` tidak memakai suffix `/api`.
 
 - `lib/main.dart` - shell aplikasi: sesi tersimpan, Welcome pra-auth, alur
   tamu, navigasi Login/Pinjaman/Admin.
-- `lib/pages/` - Welcome, Login/Register, Beranda (katalog), Pinjaman Saya,
-  Panel Admin.
+- `lib/pages/` - Welcome, Login/Register, shell tab Beranda/Pinjaman/Akun
+  (tab bergeser, state dipertahankan; tamu menekan Pinjam/Pinjaman mendapat
+  guest prompt sheet), Panel Admin.
 - `lib/widgets/` - `BookCard`, `SectionLabel`, `VaultPageHeader`, `StatePanel`,
   `BrandMark`, `AvailabilityBadge`.
 - `lib/services/` - `ApiClient` (HTTP + JWT Bearer) dan `TokenStorage`
-  (token, role, nama di secure storage).
+  (token, role, nama, email di secure storage; email hanya ditampilkan
+  ter-masking di tab Profil).
 - `lib/theme.dart` - token warna, tipografi Anton/Fraunces/Inter/JetBrains
   Mono, radius, dan tema komponen.
 

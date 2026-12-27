@@ -11,7 +11,11 @@ Status: backend live di Vercel preview; aplikasi mobile Flutter sudah terhubung
 ke backend tersebut dan mencakup Welcome pra-auth (dengan jelajah katalog tamu),
 login/register, katalog, pinjam/kembali, serta panel admin. Tampilan mobile
 memakai arah editorial "perpustakaan hangat": header tinta, headline Anton,
-kartu katalog bernomor, dan bottom nav Beranda/Pinjaman/Akun.
+kartu katalog bernomor, dan bottom nav Beranda/Pinjaman/Akun sebagai tab
+geser dengan state yang dipertahankan. Tab Akun menampilkan profil dengan
+email ter-masking (`ad***@domain`), dan splash screen memakai latar teal
+utama. Tamu yang menekan Pinjam/Pinjaman mendapat prompt masuk berupa
+bottom sheet tanpa meninggalkan katalog.
 
 ## Backend
 
