@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 
 import "../theme.dart";
+import "../widgets/avatar_circle.dart";
 import "../widgets/section_label.dart";
 
 /// Masks an email for display on the profile: keeps the first two characters
@@ -45,6 +46,7 @@ class ProfileTab extends StatelessWidget {
     required this.returnedCount,
     required this.loansLoading,
     required this.onOpenLoans,
+    this.avatarPath,
     this.onOpenAdmin,
     this.onLoginTap,
     this.onLogout,
@@ -59,6 +61,7 @@ class ProfileTab extends StatelessWidget {
   final int returnedCount;
   final bool loansLoading;
   final VoidCallback onOpenLoans;
+  final String? avatarPath;
   final VoidCallback? onOpenAdmin;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
@@ -128,25 +131,10 @@ class ProfileTab extends StatelessWidget {
                           ),
                           Row(
                             children: [
-                              Container(
-                                width: 58,
-                                height: 58,
-                                alignment: Alignment.center,
-                                decoration: const BoxDecoration(
-                                  color: BookVaultColors.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: ExcludeSemantics(
-                                  child: Text(
-                                    initials,
-                                    style: const TextStyle(
-                                      color: BookVaultColors.onPrimary,
-                                      fontSize: 21,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.4,
-                                    ),
-                                  ),
-                                ),
+                              AvatarCircle(
+                                initials: initials,
+                                size: 58,
+                                avatarPath: avatarPath,
                               ),
                               const SizedBox(width: 14),
                               Expanded(

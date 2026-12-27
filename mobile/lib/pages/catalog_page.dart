@@ -8,6 +8,7 @@ import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../services/avatar_service.dart";
 import "../theme.dart";
+import "../widgets/avatar_circle.dart";
 import "../widgets/book_card.dart";
 import "../widgets/brand_mark.dart";
 import "../widgets/section_label.dart";
@@ -224,6 +225,7 @@ class _CatalogPageState extends State<CatalogPage> {
       isLoggedIn: widget.isLoggedIn,
       userName: widget.userName,
       userEmail: widget.userEmail,
+      avatarPath: widget.avatarPath,
       isAdmin: widget.isAdmin,
       activeCount: active,
       overdueCount: overdue,
@@ -260,6 +262,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 child: _CatalogTab(
                   fetcher: widget._fetcher ?? ApiClient().fetchBooks,
                   greetingName: _greetingName,
+                  avatarPath: widget.avatarPath,
                   isLoggedIn: widget.isLoggedIn,
                   isAdmin: widget.isAdmin,
                   onOpenAdmin: widget.onOpenAdmin,
@@ -381,6 +384,7 @@ class _CatalogTab extends StatefulWidget {
   const _CatalogTab({
     required this.fetcher,
     required this.greetingName,
+    this.avatarPath,
     required this.isLoggedIn,
     required this.isAdmin,
     required this.onGuestBorrow,
@@ -393,6 +397,7 @@ class _CatalogTab extends StatefulWidget {
 
   final BooksFetcher fetcher;
   final String greetingName;
+  final String? avatarPath;
   final bool isLoggedIn;
   final bool isAdmin;
   final ValueChanged<Book> onGuestBorrow;
@@ -597,6 +602,7 @@ class _CatalogTabState extends State<_CatalogTab> {
               children: [
                 _HomeHeader(
                   greetingName: widget.greetingName,
+                  avatarPath: widget.avatarPath,
                   isLoggedIn: widget.isLoggedIn,
                   isAdmin: widget.isAdmin,
                   onOpenAdmin: widget.onOpenAdmin,
@@ -670,6 +676,7 @@ class _CatalogTabState extends State<_CatalogTab> {
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.greetingName,
+    this.avatarPath,
     required this.isLoggedIn,
     required this.isAdmin,
     this.onOpenAdmin,
@@ -678,6 +685,7 @@ class _HomeHeader extends StatelessWidget {
   });
 
   final String greetingName;
+  final String? avatarPath;
   final bool isLoggedIn;
   final bool isAdmin;
   final VoidCallback? onOpenAdmin;
@@ -748,25 +756,10 @@ class _HomeHeader extends StatelessWidget {
                       const SizedBox(height: 20),
                       Row(
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: BookVaultColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: ExcludeSemantics(
-                              child: Text(
-                                initials,
-                                style: const TextStyle(
-                                  color: BookVaultColors.onPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ),
+                          AvatarCircle(
+                            initials: initials,
+                            size: 40,
+                            avatarPath: avatarPath,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
