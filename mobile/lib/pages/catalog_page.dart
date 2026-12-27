@@ -724,7 +724,7 @@ class _CatalogTabState extends State<_CatalogTab> {
         crossAxisCount: crossAxisCount,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        mainAxisExtent: 300,
+        mainAxisExtent: 336,
       ),
       itemBuilder: (context, index) => Container(
         decoration: BoxDecoration(
@@ -772,7 +772,7 @@ class _CatalogTabState extends State<_CatalogTab> {
         crossAxisCount: crossAxisCount,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        mainAxisExtent: 300,
+        mainAxisExtent: 336,
       ),
       itemBuilder: (context, index) => BookCard(
         book: _books[index],
