@@ -115,22 +115,6 @@ class ProfileTab extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.hardEdge,
                         children: [
-                          Positioned(
-                            right: -14,
-                            top: -34,
-                            child: ExcludeSemantics(
-                              child: Text(
-                                initials,
-                                style: bookVaultDisplay(
-                                  fontSize: 132,
-                                  color: BookVaultColors.onInk.withValues(
-                                    alpha: 0.07,
-                                  ),
-                                  height: 1,
-                                ),
-                              ),
-                            ),
-                          ),
                           Row(
                             children: [
                               Stack(
