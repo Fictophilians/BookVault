@@ -4,12 +4,15 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 
 import "../models/book.dart";
+import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
 import "../widgets/book_card.dart";
 import "../widgets/brand_mark.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
+import "my_loans_page.dart";
+import "profile_page.dart";
 
 String _initialsFor(String value) {
   final words = value
@@ -23,16 +26,43 @@ String _initialsFor(String value) {
       .toUpperCase();
 }
 
+/// Keeps a PageView tab alive so switching tabs never rebuilds or refetches it.
+class _KeepAliveTab extends StatefulWidget {
+  const _KeepAliveTab({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// Home shell: Beranda, Pinjaman, and Akun are persistent bottom-nav tabs
+/// hosted in a PageView. Tapping a destination slides to that page instead
+/// of pushing a new route, and each tab keeps its state between visits.
 class CatalogPage extends StatefulWidget {
   const CatalogPage({
     super.key,
     this._fetcher,
     this.isLoggedIn = false,
     this.userName,
+    this.userEmail,
     this.onLoginTap,
     this.onLogout,
     this.onBorrow,
-    this.onOpenLoans,
+    this.loansFetcher,
+    this.onReturnLoan,
     this.isAdmin = false,
     this.onOpenAdmin,
   });
@@ -40,10 +70,12 @@ class CatalogPage extends StatefulWidget {
   final BooksFetcher? _fetcher;
   final bool isLoggedIn;
   final String? userName;
+  final String? userEmail;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;
-  final VoidCallback? onOpenLoans;
+  final LoansFetcher? loansFetcher;
+  final LoanReturner? onReturnLoan;
   final bool isAdmin;
   final VoidCallback? onOpenAdmin;
 
@@ -52,21 +84,328 @@ class CatalogPage extends StatefulWidget {
 }
 
 class _CatalogPageState extends State<CatalogPage> {
-  late final BooksFetcher _fetchBooks =
-      widget._fetcher ?? ApiClient().fetchBooks;
-  final _searchController = TextEditingController();
+  final _pageController = PageController();
+  int _selectedTab = 0;
 
-  List<Book> _books = const [];
-  bool _loading = true;
-  bool _hasError = false;
-  Timer? _debounce;
-  int _requestId = 0;
+  List<Loan> _loansList = const [];
+  bool _loansLoading = false;
+  bool _loansError = false;
+  bool _loansLoaded = false;
 
   String get _greetingName {
     final name = widget.userName?.trim();
     if (widget.isLoggedIn && name != null && name.isNotEmpty) return name;
     return "Pembaca";
   }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reloadLoans() async {
+    final fetcher = widget.loansFetcher;
+    if (fetcher == null) {
+      if (mounted) {
+        setState(() {
+          _loansList = const [];
+          _loansLoaded = true;
+          _loansLoading = false;
+        });
+      }
+      return;
+    }
+    setState(() {
+      _loansLoading = true;
+      _loansError = false;
+    });
+    try {
+      final loans = await fetcher();
+      if (!mounted) return;
+      setState(() {
+        _loansList = loans;
+        _loansLoading = false;
+        _loansLoaded = true;
+      });
+    } catch (error) {
+      debugPrint(error.toString());
+      if (!mounted) return;
+      setState(() {
+        _loansLoading = false;
+        _loansError = true;
+        _loansLoaded = true;
+      });
+    }
+  }
+
+  void _ensureLoansLoaded() {
+    if (!widget.isLoggedIn || _loansLoaded || _loansLoading) return;
+    _reloadLoans();
+  }
+
+  Future<void> _returnLoanFromShell(Loan loan) async {
+    final returner = widget.onReturnLoan;
+    if (returner != null) await returner(loan);
+  }
+
+  void _selectTab(int index) {
+    if (index == _selectedTab) return;
+    setState(() => _selectedTab = index);
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+    if (index == 1 || index == 2) _ensureLoansLoaded();
+  }
+
+  void _onNavSelected(int index) {
+    if (index == 1 && !widget.isLoggedIn) {
+      _showGuestPrompt(kind: _GuestPromptKind.loans);
+      return;
+    }
+    _selectTab(index);
+  }
+
+  void _showGuestPrompt({required _GuestPromptKind kind, Book? book}) {
+    final prompt = switch (kind) {
+      _GuestPromptKind.borrow => (
+        title: "Masuk dulu untuk meminjam",
+        message:
+            'Masuk untuk meminjam "${book?.title ?? "buku ini"}" dan melacak tenggat kembalinya.',
+      ),
+      _GuestPromptKind.loans => (
+        title: "Masuk dulu untuk melihat pinjaman",
+        message:
+            "Masuk untuk melihat pinjaman aktif, tenggat, dan riwayat bacaanmu.",
+      ),
+    };
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => _GuestPromptSheet(
+        title: prompt.title,
+        message: prompt.message,
+        onLoginTap: widget.onLoginTap,
+      ),
+    );
+  }
+
+  Widget _buildLoansTab() {
+    return MyLoansTab(
+      loans: _loansList,
+      isLoading: _loansLoading,
+      hasError: _loansError,
+      onRetry: _reloadLoans,
+      onRefresh: _reloadLoans,
+      onReturnLoan: _returnLoanFromShell,
+      onChanged: _reloadLoans,
+      onBrowseCatalog: () => _selectTab(0),
+    );
+  }
+
+  Widget _buildProfileTab() {
+    final now = DateTime.now();
+    final active = _loansList.where((loan) => loan.isActive).length;
+    final overdue = _loansList
+        .where((loan) => loan.isActive && now.isAfter(loan.dueAt))
+        .length;
+    final returned = _loansList.where((loan) => !loan.isActive).length;
+    return ProfileTab(
+      isLoggedIn: widget.isLoggedIn,
+      userName: widget.userName,
+      userEmail: widget.userEmail,
+      isAdmin: widget.isAdmin,
+      activeCount: active,
+      overdueCount: overdue,
+      returnedCount: returned,
+      loansLoading: _loansLoading,
+      onOpenLoans: widget.isLoggedIn
+          ? () => _selectTab(1)
+          : () => _showGuestPrompt(kind: _GuestPromptKind.loans),
+      onOpenAdmin: widget.onOpenAdmin,
+      onLoginTap: widget.onLoginTap,
+      onLogout: widget.onLogout,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: PopScope(
+        canPop: _selectedTab == 0,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop && _selectedTab != 0) _selectTab(0);
+        },
+        child: Scaffold(
+          backgroundColor: BookVaultColors.paper,
+          body: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: (index) {
+              if (index != _selectedTab) setState(() => _selectedTab = index);
+            },
+            children: [
+              _KeepAliveTab(
+                child: _CatalogTab(
+                  fetcher: widget._fetcher ?? ApiClient().fetchBooks,
+                  greetingName: _greetingName,
+                  isLoggedIn: widget.isLoggedIn,
+                  isAdmin: widget.isAdmin,
+                  onOpenAdmin: widget.onOpenAdmin,
+                  onLoginTap: widget.onLoginTap,
+                  onLogout: widget.onLogout,
+                  onBorrow: widget.onBorrow,
+                  onGuestBorrow: (book) => _showGuestPrompt(
+                    kind: _GuestPromptKind.borrow,
+                    book: book,
+                  ),
+                  onBorrowSuccess: () {
+                    if (_loansLoaded) _reloadLoans();
+                  },
+                ),
+              ),
+              _KeepAliveTab(child: _buildLoansTab()),
+              _KeepAliveTab(child: _buildProfileTab()),
+            ],
+          ),
+          bottomNavigationBar: _HomeBottomNav(
+            selectedIndex: _selectedTab,
+            onSelected: _onNavSelected,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _GuestPromptKind { borrow, loans }
+
+class _GuestPromptSheet extends StatelessWidget {
+  const _GuestPromptSheet({
+    required this.title,
+    required this.message,
+    this.onLoginTap,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback? onLoginTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: BookVaultColors.accentSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.lock_outline,
+                  size: 24,
+                  color: BookVaultColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: bookVaultSerif(
+                fontSize: 21,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: BookVaultColors.muted,
+                fontSize: 14,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: onLoginTap == null
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      onLoginTap?.call();
+                    },
+              icon: const Icon(Icons.login, size: 20),
+              label: const Text("Masuk / Daftar"),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text("Nanti saja"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Beranda tab: ink header, search, and the numbered catalog grid.
+class _CatalogTab extends StatefulWidget {
+  const _CatalogTab({
+    required this.fetcher,
+    required this.greetingName,
+    required this.isLoggedIn,
+    required this.isAdmin,
+    required this.onGuestBorrow,
+    this.onOpenAdmin,
+    this.onLoginTap,
+    this.onLogout,
+    this.onBorrow,
+    this.onBorrowSuccess,
+  });
+
+  final BooksFetcher fetcher;
+  final String greetingName;
+  final bool isLoggedIn;
+  final bool isAdmin;
+  final ValueChanged<Book> onGuestBorrow;
+  final VoidCallback? onOpenAdmin;
+  final VoidCallback? onLoginTap;
+  final VoidCallback? onLogout;
+  final Future<void> Function(Book book)? onBorrow;
+  final VoidCallback? onBorrowSuccess;
+
+  @override
+  State<_CatalogTab> createState() => _CatalogTabState();
+}
+
+class _CatalogTabState extends State<_CatalogTab> {
+  final _searchController = TextEditingController();
+  List<Book> _books = const [];
+  bool _loading = true;
+  bool _hasError = false;
+  Timer? _debounce;
+  int _requestId = 0;
 
   @override
   void initState() {
@@ -88,7 +427,7 @@ class _CatalogPageState extends State<CatalogPage> {
       _hasError = false;
     });
     try {
-      final results = await _fetchBooks(query);
+      final results = await widget.fetcher(query);
       if (!mounted || requestId != _requestId) return;
       setState(() {
         _books = results;
@@ -115,41 +454,9 @@ class _CatalogPageState extends State<CatalogPage> {
     _load("");
   }
 
-  void _openLoans() {
-    if (widget.isLoggedIn) {
-      widget.onOpenLoans?.call();
-    } else {
-      widget.onLoginTap?.call();
-    }
-  }
-
-  void _openAccountSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => _AccountSheet(
-        isLoggedIn: widget.isLoggedIn,
-        userName: widget.userName,
-        isAdmin: widget.isAdmin,
-        onOpenAdmin: widget.onOpenAdmin,
-        onLoginTap: widget.onLoginTap,
-        onLogout: widget.onLogout,
-      ),
-    );
-  }
-
-  void _onNavSelected(int index) {
-    if (index == 1) {
-      _openLoans();
-    } else if (index == 2) {
-      _openAccountSheet();
-    }
-  }
-
   Future<void> _confirmBorrow(Book book) async {
     if (!widget.isLoggedIn) {
-      widget.onLoginTap?.call();
+      widget.onGuestBorrow(book);
       return;
     }
     final onBorrow = widget.onBorrow;
@@ -183,6 +490,7 @@ class _CatalogPageState extends State<CatalogPage> {
         context,
       ).showSnackBar(const SnackBar(content: Text("Buku berhasil dipinjam.")));
       await _load(_searchController.text);
+      widget.onBorrowSuccess?.call();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -264,105 +572,90 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
-    final greetingName = _greetingName;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: BookVaultColors.paper,
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final horizontal = width >= 600 ? 24.0 : 16.0;
-            final contentWidth = width - horizontal * 2;
-            // Common 360dp phones (content ~328dp after page gutters) still
-            // get the two-column grid; 3 columns arrive once content >= 860.
-            final crossAxisCount = contentWidth >= 860
-                ? 3
-                : width >= 352
-                ? 2
-                : 1;
-            final topInset = MediaQuery.paddingOf(context).top;
-            return Stack(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final horizontal = width >= 600 ? 24.0 : 16.0;
+        final contentWidth = width - horizontal * 2;
+        final crossAxisCount = contentWidth >= 860
+            ? 3
+            : width >= 352
+            ? 2
+            : 1;
+        final topInset = MediaQuery.paddingOf(context).top;
+        return Stack(
+          children: [
+            ListView(
+              padding: EdgeInsets.zero,
               children: [
-                ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    _HomeHeader(
-                      greetingName: greetingName,
-                      isLoggedIn: widget.isLoggedIn,
-                      isAdmin: widget.isAdmin,
-                      onOpenAdmin: widget.onOpenAdmin,
-                      onLoginTap: widget.onLoginTap,
-                      onLogout: widget.onLogout,
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontal,
-                        20,
-                        horizontal,
-                        28,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1120),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                controller: _searchController,
-                                onChanged: _onSearchChanged,
-                                textInputAction: TextInputAction.search,
-                                decoration: InputDecoration(
-                                  hintText: "Cari judul atau penulis…",
-                                  prefixIcon: const Icon(Icons.search),
-                                  suffixIcon: _searchController.text.isEmpty
-                                      ? null
-                                      : IconButton(
-                                          tooltip: "Hapus pencarian",
-                                          icon: const Icon(Icons.clear),
-                                          onPressed: _resetSearch,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              SectionLabel(
-                                label: "Katalog Buku",
-                                trailing: _loading || _hasError
-                                    ? null
-                                    : "${_books.length} judul",
-                              ),
-                              const SizedBox(height: 12),
-                              if (_loading)
-                                _buildSkeleton(crossAxisCount)
-                              else if (_hasError)
-                                _buildError()
-                              else if (_books.isEmpty)
-                                _buildEmpty()
-                              else
-                                _buildGrid(crossAxisCount),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                _HomeHeader(
+                  greetingName: widget.greetingName,
+                  isLoggedIn: widget.isLoggedIn,
+                  isAdmin: widget.isAdmin,
+                  onOpenAdmin: widget.onOpenAdmin,
+                  onLoginTap: widget.onLoginTap,
+                  onLogout: widget.onLogout,
                 ),
-                if (topInset > 0)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: topInset,
-                    child: const IgnorePointer(
-                      child: ColoredBox(color: BookVaultColors.ink),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1120),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _searchController,
+                            onChanged: _onSearchChanged,
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: "Cari judul atau penulis…",
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _searchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: "Hapus pencarian",
+                                      icon: const Icon(Icons.clear),
+                                      onPressed: _resetSearch,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          SectionLabel(
+                            label: "Katalog Buku",
+                            trailing: _loading || _hasError
+                                ? null
+                                : "${_books.length} judul",
+                          ),
+                          const SizedBox(height: 12),
+                          if (_loading)
+                            _buildSkeleton(crossAxisCount)
+                          else if (_hasError)
+                            _buildError()
+                          else if (_books.isEmpty)
+                            _buildEmpty()
+                          else
+                            _buildGrid(crossAxisCount),
+                        ],
+                      ),
                     ),
                   ),
+                ),
               ],
-            );
-          },
-        ),
-        bottomNavigationBar: _HomeBottomNav(onSelected: _onNavSelected),
-      ),
+            ),
+            if (topInset > 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: topInset,
+                child: const IgnorePointer(
+                  child: ColoredBox(color: BookVaultColors.ink),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -562,8 +855,9 @@ class _HeaderAction extends StatelessWidget {
 }
 
 class _HomeBottomNav extends StatelessWidget {
-  const _HomeBottomNav({required this.onSelected});
+  const _HomeBottomNav({required this.selectedIndex, required this.onSelected});
 
+  final int selectedIndex;
   final ValueChanged<int> onSelected;
 
   @override
@@ -574,7 +868,7 @@ class _HomeBottomNav extends StatelessWidget {
         border: Border(top: BorderSide(color: BookVaultColors.border)),
       ),
       child: NavigationBar(
-        selectedIndex: 0,
+        selectedIndex: selectedIndex,
         onDestinationSelected: onSelected,
         destinations: const [
           NavigationDestination(
@@ -593,225 +887,6 @@ class _HomeBottomNav extends StatelessWidget {
             label: "Akun",
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AccountSheet extends StatelessWidget {
-  const _AccountSheet({
-    required this.isLoggedIn,
-    required this.userName,
-    required this.isAdmin,
-    this.onOpenAdmin,
-    this.onLoginTap,
-    this.onLogout,
-  });
-
-  final bool isLoggedIn;
-  final String? userName;
-  final bool isAdmin;
-  final VoidCallback? onOpenAdmin;
-  final VoidCallback? onLoginTap;
-  final VoidCallback? onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    final trimmed = userName?.trim();
-    final displayName = isLoggedIn
-        ? ((trimmed != null && trimmed.isNotEmpty) ? trimmed : "Pembaca")
-        : "Tamu";
-    final role = isLoggedIn ? (isAdmin ? "Admin" : "Siswa") : "Tamu";
-    final initials = _initialsFor(displayName);
-
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: BookVaultColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ExcludeSemantics(
-                    child: Text(
-                      initials,
-                      style: const TextStyle(
-                        color: BookVaultColors.onPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: bookVaultSerif(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        role,
-                        style: const TextStyle(
-                          color: BookVaultColors.muted,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            if (isAdmin && onOpenAdmin != null) ...[
-              _SheetAction(
-                icon: Icons.admin_panel_settings_outlined,
-                title: "Panel Admin",
-                subtitle: "Kelola katalog dan pinjaman",
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onOpenAdmin?.call();
-                },
-              ),
-              const SizedBox(height: 10),
-            ],
-            if (isLoggedIn && onLogout != null)
-              _SheetAction(
-                icon: Icons.logout,
-                title: "Keluar",
-                subtitle: "Akhiri sesi di perangkat ini",
-                tint: BookVaultColors.danger,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onLogout?.call();
-                },
-              )
-            else if (!isLoggedIn && onLoginTap != null) ...[
-              const Text(
-                "Masuk untuk meminjam buku dan melacak pinjamanmu.",
-                style: TextStyle(
-                  color: BookVaultColors.muted,
-                  fontSize: 13.5,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  onLoginTap?.call();
-                },
-                icon: const Icon(Icons.login, size: 20),
-                label: const Text("Masuk / Daftar"),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.tint = BookVaultColors.primary,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: BookVaultColors.paper,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(BookVaultRadii.input),
-        side: const BorderSide(color: BookVaultColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: 0.09),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 20, color: tint),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: BookVaultColors.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: BookVaultColors.muted,
-                        fontSize: 12.5,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right,
-                size: 20,
-                color: BookVaultColors.muted,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

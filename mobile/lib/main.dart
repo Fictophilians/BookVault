@@ -3,10 +3,10 @@ import "package:flutter/services.dart";
 
 import "models/app_user.dart";
 import "models/book.dart";
+import "models/loan.dart";
 import "pages/admin_page.dart";
 import "pages/catalog_page.dart";
 import "pages/login_page.dart";
-import "pages/my_loans_page.dart";
 import "pages/welcome_page.dart";
 import "services/api_client.dart";
 import "services/token_storage.dart";
@@ -24,12 +24,16 @@ class BookVaultApp extends StatefulWidget {
     this.tokenStorage,
     this.borrowBookOverride,
     this.authenticator,
+    this.loansFetcher,
+    this.loanReturner,
   });
 
   final BooksFetcher? booksFetcher;
   final TokenStorage? tokenStorage;
   final Future<void> Function(Book book)? borrowBookOverride;
   final Authenticator? authenticator;
+  final Future<List<Loan>> Function()? loansFetcher;
+  final Future<void> Function(Loan loan)? loanReturner;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -41,6 +45,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
   String? _token;
   String? _role;
   String? _userName;
+  String? _userEmail;
   bool _authLoaded = false;
   bool _guestBrowsing = false;
 
@@ -54,6 +59,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
     String? token;
     String? role;
     String? name;
+    String? email;
     try {
       token = await _tokenStorage.read();
     } catch (_) {
@@ -70,11 +76,19 @@ class _BookVaultAppState extends State<BookVaultApp> {
     } catch (_) {
       name = null;
     }
+    try {
+      email = await _tokenStorage.readEmail();
+    } catch (_) {
+      email = null;
+    }
     if (!mounted) return;
     setState(() {
       _token = token;
       _role = role;
       _userName = (name == null || name.trim().isEmpty) ? null : name.trim();
+      _userEmail = (email == null || email.trim().isEmpty)
+          ? null
+          : email.trim();
       _authLoaded = true;
     });
   }
@@ -89,15 +103,18 @@ class _BookVaultAppState extends State<BookVaultApp> {
               await _tokenStorage.write(session.token);
               await _tokenStorage.writeRole(session.user.role);
               await _tokenStorage.writeName(session.user.name);
+              await _tokenStorage.writeEmail(session.user.email);
             } catch (_) {
               // Keep the in-memory session even if persistence fails.
             }
             if (!mounted) return;
             final name = session.user.name.trim();
+            final email = session.user.email.trim();
             setState(() {
               _token = session.token;
               _role = session.user.role;
               _userName = name.isEmpty ? null : name;
+              _userEmail = email.isEmpty ? null : email;
               _guestBrowsing = false;
             });
             if (context.mounted) Navigator.of(context).pop();
@@ -124,21 +141,18 @@ class _BookVaultAppState extends State<BookVaultApp> {
     await ApiClient().borrowBook(token, book.id);
   }
 
-  void _openLoans() {
+  Future<List<Loan>> _fetchMyLoans() {
+    if (widget.loansFetcher != null) return widget.loansFetcher!();
     final token = _token;
-    if (token == null) {
-      _openLogin();
-      return;
-    }
-    final client = ApiClient();
-    _navigatorKey.currentState!.push(
-      MaterialPageRoute<void>(
-        builder: (context) => MyLoansPage(
-          fetcher: () => client.fetchMyLoans(token),
-          onReturn: (loan) => client.returnLoan(token, loan.id),
-        ),
-      ),
-    );
+    if (token == null) return Future.value(const []);
+    return ApiClient().fetchMyLoans(token);
+  }
+
+  Future<void> _returnLoan(Loan loan) {
+    if (widget.loanReturner != null) return widget.loanReturner!(loan);
+    final token = _token;
+    if (token == null) return Future.value();
+    return ApiClient().returnLoan(token, loan.id);
   }
 
   void _openAdmin() {
@@ -180,6 +194,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       _token = null;
       _role = null;
       _userName = null;
+      _userEmail = null;
       _guestBrowsing = false;
     });
   }
@@ -204,13 +219,16 @@ class _BookVaultAppState extends State<BookVaultApp> {
       return WelcomePage(onStart: _openLogin, onBrowse: _browseAsGuest);
     }
     return CatalogPage(
+      key: ValueKey("catalog-${_token != null}"),
       fetcher: widget.booksFetcher,
       isLoggedIn: _token != null,
       userName: _userName,
+      userEmail: _userEmail,
       onLoginTap: _openLogin,
       onLogout: _logout,
       onBorrow: _borrowBook,
-      onOpenLoans: _openLoans,
+      loansFetcher: _fetchMyLoans,
+      onReturnLoan: _returnLoan,
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,
     );

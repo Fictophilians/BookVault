@@ -32,6 +32,12 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> writeName(String value) async {}
 
   @override
+  Future<String?> readEmail() async => "adi@example.com";
+
+  @override
+  Future<void> writeEmail(String value) async {}
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;
@@ -52,7 +58,9 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets("tapping Pinjam confirms and calls the borrow callback", (tester) async {
+  testWidgets("tapping Pinjam confirms and calls the borrow callback", (
+    tester,
+  ) async {
     Book? borrowed;
     await tester.pumpWidget(
       BookVaultApp(
@@ -77,7 +85,9 @@ void main() {
     expect(find.text("Buku berhasil dipinjam."), findsOneWidget);
   });
 
-  testWidgets("my loans page returns an active loan after confirmation", (tester) async {
+  testWidgets("my loans page returns an active loan after confirmation", (
+    tester,
+  ) async {
     final now = DateTime.now();
     final loan = Loan(
       id: "loan-1",

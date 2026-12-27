@@ -100,31 +100,46 @@ void main() {
     expect(find.byTooltip("Keluar"), findsNothing);
   });
 
-  testWidgets("guest account sheet and loans tab route to login", (
+  testWidgets("guest profile tab and loans prompt stay in the catalog", (
     tester,
   ) async {
     await _pumpGuestHome(tester);
 
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();
-    expect(find.text("Tamu"), findsNWidgets(2));
+    expect(find.text("Tamu"), findsOneWidget);
+    expect(find.text("Belum masuk sebagai pembaca"), findsOneWidget);
     expect(find.text("Masuk / Daftar"), findsOneWidget);
     expect(find.text("Panel Admin"), findsNothing);
     expect(find.text("Keluar"), findsNothing);
+    expect(find.text("ATURAN PINJAM"), findsOneWidget);
 
     await tester.tap(find.text("Masuk / Daftar"));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
     await tester.tap(find.byTooltip("Kembali"));
     await tester.pumpAndSettle();
+    expect(find.text("Tamu"), findsOneWidget);
+
+    await tester.tap(find.text("Beranda"));
+    await tester.pumpAndSettle();
     expect(find.text("Halo, Pembaca"), findsOneWidget);
 
     await tester.tap(find.text("Pinjaman"));
     await tester.pumpAndSettle();
-    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text("Masuk dulu untuk melihat pinjaman"), findsOneWidget);
+    expect(find.text("Masuk / Daftar"), findsOneWidget);
+
+    await tester.tap(find.text("Nanti saja"));
+    await tester.pumpAndSettle();
+    expect(find.text("Masuk dulu untuk melihat pinjaman"), findsNothing);
+    expect(find.text("Halo, Pembaca"), findsOneWidget);
   });
 
-  testWidgets("guest Pinjam opens login instead of borrowing", (tester) async {
+  testWidgets("guest Pinjam shows the guest prompt instead of borrowing", (
+    tester,
+  ) async {
     await _pumpGuestHome(tester);
 
     final pinjam = find.widgetWithText(FilledButton, "Pinjam").first;
@@ -133,17 +148,24 @@ void main() {
     await tester.tap(pinjam);
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text("Masuk dulu untuk meminjam"), findsOneWidget);
+    expect(find.textContaining("Laskar Pelangi"), findsWidgets);
     expect(find.text("Pinjam buku?"), findsNothing);
+
+    await tester.tap(find.text("Masuk / Daftar"));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
   });
 
-  testWidgets("logged-in account sheet shows stored name, role, and logout", (
+  testWidgets("logged-in profile tab shows name, masked email, and logout", (
     tester,
   ) async {
     final storage = FakeTokenStorage(
       token: "test-token",
       role: "STUDENT",
       name: "Adi Setio",
+      email: "adi.setio.pribadi@example.com",
     );
     await tester.pumpWidget(
       BookVaultApp(
@@ -161,14 +183,20 @@ void main() {
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();
     expect(find.text("Adi Setio"), findsOneWidget);
-    expect(find.text("Siswa"), findsOneWidget);
+    expect(find.text("SISWA"), findsOneWidget);
+    expect(find.text("ad***@example.com"), findsOneWidget);
+    expect(find.text("adi.setio.pribadi@example.com"), findsNothing);
     expect(find.text("Panel Admin"), findsNothing);
+    expect(find.text("SEDANG DIPINJAM"), findsOneWidget);
 
+    await tester.ensureVisible(find.text("Keluar"));
+    await tester.pumpAndSettle();
     await tester.tap(find.text("Keluar"));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(storage.token, isNull);
     expect(storage.name, isNull);
+    expect(storage.email, isNull);
   });
 
   testWidgets("logged-in session without a saved name falls back to Pembaca", (
@@ -187,10 +215,11 @@ void main() {
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();
     expect(find.text("Pembaca"), findsOneWidget);
-    expect(find.text("Siswa"), findsOneWidget);
+    expect(find.text("SISWA"), findsOneWidget);
+    expect(find.text("Email belum tersedia"), findsOneWidget);
   });
 
-  testWidgets("admin account sheet exposes Panel Admin and opens it", (
+  testWidgets("admin profile tab exposes Panel Admin and opens it", (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -212,9 +241,11 @@ void main() {
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();
     expect(find.text("Admin Utama"), findsOneWidget);
-    expect(find.text("Admin"), findsOneWidget);
+    expect(find.text("ADMIN"), findsOneWidget);
     expect(find.text("Panel Admin"), findsOneWidget);
 
+    await tester.ensureVisible(find.text("Panel Admin"));
+    await tester.pumpAndSettle();
     await tester.tap(find.text("Panel Admin"));
     await tester.pumpAndSettle();
     expect(find.text("PANEL ADMIN"), findsOneWidget);
