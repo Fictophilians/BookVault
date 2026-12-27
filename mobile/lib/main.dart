@@ -9,6 +9,7 @@ import "pages/catalog_page.dart";
 import "pages/login_page.dart";
 import "pages/welcome_page.dart";
 import "services/api_client.dart";
+import "services/avatar_service.dart";
 import "services/token_storage.dart";
 import "theme.dart";
 import "widgets/brand_mark.dart";
@@ -26,6 +27,7 @@ class BookVaultApp extends StatefulWidget {
     this.authenticator,
     this.loansFetcher,
     this.loanReturner,
+    this.avatarService,
   });
 
   final BooksFetcher? booksFetcher;
@@ -34,6 +36,7 @@ class BookVaultApp extends StatefulWidget {
   final Authenticator? authenticator;
   final Future<List<Loan>> Function()? loansFetcher;
   final Future<void> Function(Loan loan)? loanReturner;
+  final AvatarService? avatarService;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -41,11 +44,14 @@ class BookVaultApp extends StatefulWidget {
 
 class _BookVaultAppState extends State<BookVaultApp> {
   late final TokenStorage _tokenStorage = widget.tokenStorage ?? TokenStorage();
+  late final AvatarService _avatarService =
+      widget.avatarService ?? LocalAvatarService();
   final _navigatorKey = GlobalKey<NavigatorState>();
   String? _token;
   String? _role;
   String? _userName;
   String? _userEmail;
+  String? _avatarPath;
   bool _authLoaded = false;
   bool _guestBrowsing = false;
 
@@ -60,6 +66,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
     String? role;
     String? name;
     String? email;
+    String? avatarPath;
     try {
       token = await _tokenStorage.read();
     } catch (_) {
@@ -81,6 +88,11 @@ class _BookVaultAppState extends State<BookVaultApp> {
     } catch (_) {
       email = null;
     }
+    try {
+      avatarPath = await _tokenStorage.readAvatarPath();
+    } catch (_) {
+      avatarPath = null;
+    }
     if (!mounted) return;
     setState(() {
       _token = token;
@@ -89,6 +101,9 @@ class _BookVaultAppState extends State<BookVaultApp> {
       _userEmail = (email == null || email.trim().isEmpty)
           ? null
           : email.trim();
+      _avatarPath = (avatarPath == null || avatarPath.trim().isEmpty)
+          ? null
+          : avatarPath.trim();
       _authLoaded = true;
     });
   }
@@ -183,7 +198,29 @@ class _BookVaultAppState extends State<BookVaultApp> {
     );
   }
 
+  Future<void> _handleAvatarChanged(String? path) async {
+    if (!mounted) return;
+    setState(() => _avatarPath = path);
+    try {
+      if (path == null) {
+        await _tokenStorage.deleteAvatarPath();
+      } else {
+        await _tokenStorage.writeAvatarPath(path);
+      }
+    } catch (_) {
+      // Keep the in-memory avatar even if persistence fails.
+    }
+  }
+
   Future<void> _logout() async {
+    final avatarPath = _avatarPath;
+    if (avatarPath != null) {
+      try {
+        await _avatarService.deleteAvatar(avatarPath);
+      } catch (_) {
+        // Best effort: storage cleanup below still clears the path.
+      }
+    }
     try {
       await _tokenStorage.delete();
     } catch (_) {
@@ -195,6 +232,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       _role = null;
       _userName = null;
       _userEmail = null;
+      _avatarPath = null;
       _guestBrowsing = false;
     });
   }
@@ -224,6 +262,9 @@ class _BookVaultAppState extends State<BookVaultApp> {
       isLoggedIn: _token != null,
       userName: _userName,
       userEmail: _userEmail,
+      avatarPath: _avatarPath,
+      avatarService: _avatarService,
+      onAvatarChanged: _handleAvatarChanged,
       onLoginTap: _openLogin,
       onLogout: _logout,
       onBorrow: _borrowBook,

@@ -8,6 +8,7 @@ class TokenStorage {
   static const _roleKey = "bookvault_role";
   static const _nameKey = "bookvault_name";
   static const _emailKey = "bookvault_email";
+  static const _avatarPathKey = "bookvault_avatar_path";
 
   final FlutterSecureStorage _storage;
 
@@ -30,10 +31,18 @@ class TokenStorage {
   Future<void> writeEmail(String email) =>
       _storage.write(key: _emailKey, value: email);
 
+  Future<String?> readAvatarPath() => _storage.read(key: _avatarPathKey);
+
+  Future<void> writeAvatarPath(String path) =>
+      _storage.write(key: _avatarPathKey, value: path);
+
+  Future<void> deleteAvatarPath() => _storage.delete(key: _avatarPathKey);
+
   Future<void> delete() async {
     await _storage.delete(key: _key);
     await _storage.delete(key: _roleKey);
     await _storage.delete(key: _nameKey);
     await _storage.delete(key: _emailKey);
+    await _storage.delete(key: _avatarPathKey);
   }
 }

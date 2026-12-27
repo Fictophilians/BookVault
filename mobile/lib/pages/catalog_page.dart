@@ -6,6 +6,7 @@ import "package:flutter/services.dart";
 import "../models/book.dart";
 import "../models/loan.dart";
 import "../services/api_client.dart";
+import "../services/avatar_service.dart";
 import "../theme.dart";
 import "../widgets/book_card.dart";
 import "../widgets/brand_mark.dart";
@@ -58,6 +59,9 @@ class CatalogPage extends StatefulWidget {
     this.isLoggedIn = false,
     this.userName,
     this.userEmail,
+    this.avatarPath,
+    this.avatarService,
+    this.onAvatarChanged,
     this.onLoginTap,
     this.onLogout,
     this.onBorrow,
@@ -71,6 +75,9 @@ class CatalogPage extends StatefulWidget {
   final bool isLoggedIn;
   final String? userName;
   final String? userEmail;
+  final String? avatarPath;
+  final AvatarService? avatarService;
+  final Future<void> Function(String? path)? onAvatarChanged;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;

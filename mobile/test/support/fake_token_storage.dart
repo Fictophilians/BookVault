@@ -2,12 +2,19 @@ import "package:bookvault/services/token_storage.dart";
 
 /// In-memory TokenStorage for widget tests.
 class FakeTokenStorage extends TokenStorage {
-  FakeTokenStorage({this.token, this.role, this.name, this.email});
+  FakeTokenStorage({
+    this.token,
+    this.role,
+    this.name,
+    this.email,
+    this.avatarPath,
+  });
 
   String? token;
   String? role;
   String? name;
   String? email;
+  String? avatarPath;
 
   @override
   Future<String?> read() async => token;
@@ -34,10 +41,20 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> writeEmail(String value) async => email = value;
 
   @override
+  Future<String?> readAvatarPath() async => avatarPath;
+
+  @override
+  Future<void> writeAvatarPath(String value) async => avatarPath = value;
+
+  @override
+  Future<void> deleteAvatarPath() async => avatarPath = null;
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;
     name = null;
     email = null;
+    avatarPath = null;
   }
 }
