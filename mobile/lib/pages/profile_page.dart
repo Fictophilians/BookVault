@@ -149,18 +149,25 @@ class ProfileTab extends StatelessWidget {
                                       child: IconButton(
                                         tooltip: "Ganti foto profil",
                                         onPressed: onChangePhoto,
-                                        icon: const Icon(
-                                          Icons.photo_camera_outlined,
-                                          size: 17,
-                                        ),
-                                        color: BookVaultColors.onPrimary,
-                                        style: IconButton.styleFrom(
-                                          backgroundColor:
-                                              BookVaultColors.primary,
-                                          side: BorderSide(
-                                            color: BookVaultColors.ink,
-                                            width: 2,
+                                        icon: Container(
+                                          width: 28,
+                                          height: 28,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: BookVaultColors.primary,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: BookVaultColors.ink,
+                                              width: 2,
+                                            ),
                                           ),
+                                          child: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 13,
+                                            color: BookVaultColors.onPrimary,
+                                          ),
+                                        ),
+                                        style: IconButton.styleFrom(
                                           minimumSize: const Size(44, 44),
                                           maximumSize: const Size(44, 44),
                                           padding: EdgeInsets.zero,
