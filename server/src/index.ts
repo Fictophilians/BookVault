@@ -16,7 +16,8 @@ if (!jwtSecret && process.env.NODE_ENV === "production") {
   throw new Error("JWT_SECRET wajib diisi di production.");
 }
 
-app.use(express.json());
+// 512kb room for base64 avatar data URLs on top of normal JSON payloads.
+app.use(express.json({ limit: "512kb" }));
 
 app.get("/api/health", async (_req, res) => {
   try {
