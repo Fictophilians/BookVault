@@ -47,6 +47,7 @@ class ProfileTab extends StatelessWidget {
     required this.loansLoading,
     required this.onOpenLoans,
     this.avatarPath,
+    this.onChangePhoto,
     this.onOpenAdmin,
     this.onLoginTap,
     this.onLogout,
@@ -62,6 +63,7 @@ class ProfileTab extends StatelessWidget {
   final bool loansLoading;
   final VoidCallback onOpenLoans;
   final String? avatarPath;
+  final VoidCallback? onChangePhoto;
   final VoidCallback? onOpenAdmin;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
@@ -131,10 +133,40 @@ class ProfileTab extends StatelessWidget {
                           ),
                           Row(
                             children: [
-                              AvatarCircle(
-                                initials: initials,
-                                size: 58,
-                                avatarPath: avatarPath,
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  AvatarCircle(
+                                    initials: initials,
+                                    size: 58,
+                                    avatarPath: avatarPath,
+                                  ),
+                                  if (isLoggedIn && onChangePhoto != null)
+                                    Positioned(
+                                      right: -8,
+                                      bottom: -8,
+                                      child: IconButton(
+                                        tooltip: "Ganti foto profil",
+                                        onPressed: onChangePhoto,
+                                        icon: const Icon(
+                                          Icons.photo_camera_outlined,
+                                          size: 17,
+                                        ),
+                                        color: BookVaultColors.onPrimary,
+                                        style: IconButton.styleFrom(
+                                          backgroundColor:
+                                              BookVaultColors.primary,
+                                          side: BorderSide(
+                                            color: BookVaultColors.ink,
+                                            width: 2,
+                                          ),
+                                          minimumSize: const Size(44, 44),
+                                          maximumSize: const Size(44, 44),
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                               const SizedBox(width: 14),
                               Expanded(
