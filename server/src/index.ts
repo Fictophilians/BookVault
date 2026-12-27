@@ -48,6 +48,18 @@ app.use(
     res: express.Response,
     _next: express.NextFunction,
   ) => {
+    const errType =
+      typeof err === "object" && err !== null && "type" in err
+        ? (err as { type?: unknown }).type
+        : undefined;
+    if (errType === "entity.too.large") {
+      res.status(413).json({ error: "Payload terlalu besar." });
+      return;
+    }
+    if (errType === "entity.parse.failed") {
+      res.status(400).json({ error: "Format JSON tidak valid." });
+      return;
+    }
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   },

@@ -169,9 +169,22 @@ describe("auth routes", () => {
     });
     const meBody = (await me.json()) as { user: Record<string, unknown> };
     assert.equal(meBody.user.avatarUrl, tinyPng);
+
+    const tinyJpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).toString("base64")}`;
+    const jpegRes = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ avatar: tinyJpeg }),
+    });
+    assert.equal(jpegRes.status, 200);
+    const jpegBody = (await jpegRes.json()) as { user: Record<string, unknown> };
+    assert.equal(jpegBody.user.avatarUrl, tinyJpeg);
   });
 
-  it("rejects invalid, oversized, and unauthenticated avatar uploads", async () => {
+  it("rejects invalid, spoofed, oversized, and unauthenticated avatar uploads", async () => {
     const headers = {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
@@ -183,6 +196,20 @@ describe("auth routes", () => {
       body: JSON.stringify({ avatar: "data:text/plain;base64,aGVsbG8=" }),
     });
     assert.equal(invalid.status, 400);
+
+    const spoofedPng = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ avatar: "data:image/png;base64,aGVsbG8=" }),
+    });
+    assert.equal(spoofedPng.status, 400);
+
+    const truncatedPngHeader = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ avatar: "data:image/png;base64,iVBORw==" }),
+    });
+    assert.equal(truncatedPngHeader.status, 400);
 
     const oversized = await fetch(`${base}/api/auth/avatar`, {
       method: "PUT",
@@ -201,7 +228,12 @@ describe("auth routes", () => {
     assert.equal(unauthenticated.status, 401);
   });
 
-  it("deletes the synced avatar", async () => {
+  it("deletes the synced avatar and requires auth", async () => {
+    const unauthenticated = await fetch(`${base}/api/auth/avatar`, {
+      method: "DELETE",
+    });
+    assert.equal(unauthenticated.status, 401);
+
     const res = await fetch(`${base}/api/auth/avatar`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
