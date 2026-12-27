@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- BookVault uses an ink hero splash; keep the same dark launch in system dark mode -->
+    <!-- BookVault uses a teal splash in both light and dark system modes -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
-        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:statusBarColor">@color/splash</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:windowBackground">@color/splash</item>
     </style>
 </resources>

@@ -189,7 +189,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: const Scaffold(
-          backgroundColor: BookVaultColors.ink,
+          backgroundColor: BookVaultColors.primary,
           body: Center(
             child: BrandMark(
               markSize: 64,
