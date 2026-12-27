@@ -74,7 +74,7 @@ class ProfileTab extends StatelessWidget {
     final displayName = isLoggedIn
         ? ((trimmed != null && trimmed.isNotEmpty) ? trimmed : "Pembaca")
         : "Tamu";
-    final role = isLoggedIn ? (isAdmin ? "Admin" : "Siswa") : "Tamu";
+    final role = isLoggedIn ? (isAdmin ? "Admin" : "Anggota") : "Tamu";
     final initials = _initialsFor(displayName);
     final maskedEmail = isLoggedIn
         ? maskEmail(userEmail)
