@@ -38,6 +38,13 @@ class _FakeAvatarService implements AvatarService {
   Future<void> deleteAvatar(String path) async {
     deletedPath = path;
   }
+
+  @override
+  Future<String?> readAsDataUrl(String path) async =>
+      path == pickedPath ? "data:image/png;base64,iVBORw0KGgo=" : null;
+
+  @override
+  Future<String?> saveDataUrl(String dataUrl) async => pickedPath;
 }
 
 void main() {
