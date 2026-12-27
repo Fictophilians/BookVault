@@ -8,6 +8,7 @@ class FakeTokenStorage extends TokenStorage {
     this.name,
     this.email,
     this.avatarPath,
+    this.avatarOwnerId,
   });
 
   String? token;
@@ -15,6 +16,7 @@ class FakeTokenStorage extends TokenStorage {
   String? name;
   String? email;
   String? avatarPath;
+  String? avatarOwnerId;
 
   @override
   Future<String?> read() async => token;
@@ -50,11 +52,22 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> deleteAvatarPath() async => avatarPath = null;
 
   @override
+  Future<String?> readAvatarOwnerId() async => avatarOwnerId;
+
+  @override
+  Future<void> writeAvatarOwnerId(String userId) async =>
+      avatarOwnerId = userId;
+
+  @override
+  Future<void> deleteAvatarOwnerId() async => avatarOwnerId = null;
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;
     name = null;
     email = null;
     avatarPath = null;
+    avatarOwnerId = null;
   }
 }

@@ -6,6 +6,7 @@ import "package:bookvault/models/app_user.dart";
 import "package:bookvault/models/book.dart";
 import "package:bookvault/pages/login_page.dart";
 import "package:bookvault/pages/welcome_page.dart";
+import "package:bookvault/services/api_client.dart";
 import "package:bookvault/services/avatar_service.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -50,6 +51,13 @@ class _FakeAvatarService implements AvatarService {
     savedDataUrl = dataUrl;
     return pickedPath;
   }
+}
+
+class _NullDataUrlAvatarService extends _FakeAvatarService {
+  _NullDataUrlAvatarService(super.pickedPath);
+
+  @override
+  Future<String?> readAsDataUrl(String path) async => null;
 }
 
 void main() {
@@ -285,7 +293,10 @@ void main() {
     tester,
   ) async {
     final service = _FakeAvatarService(imageFile.path);
-    final storage = FakeTokenStorage(avatarPath: imageFile.path);
+    final storage = FakeTokenStorage(
+      avatarPath: imageFile.path,
+      avatarOwnerId: "u1",
+    );
     String? uploaded;
     await tester.pumpWidget(
       BookVaultApp(
@@ -316,6 +327,136 @@ void main() {
     await loginThroughWelcome(tester);
 
     expect(uploaded, "data:image/png;base64,iVBORw0KGgo=");
+  });
+
+  testWidgets("login does not upload another user's unsynced local avatar", (
+    tester,
+  ) async {
+    final service = _FakeAvatarService(imageFile.path);
+    final storage = FakeTokenStorage(
+      avatarPath: imageFile.path,
+      avatarOwnerId: "user-a",
+    );
+    String? uploaded;
+    await tester.pumpWidget(
+      BookVaultApp(
+        booksFetcher: (search) async => [_book],
+        tokenStorage: storage,
+        avatarService: service,
+        avatarUploader: (dataUrl) async => uploaded = dataUrl,
+        loansFetcher: () async => const [],
+        authenticator:
+            ({
+              required isRegister,
+              required name,
+              required email,
+              required password,
+            }) async => AuthSession(
+              token: "tok",
+              user: AppUser(
+                id: "user-b",
+                name: "Budi",
+                email: email,
+                role: "STUDENT",
+              ),
+            ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await loginThroughWelcome(tester);
+
+    expect(uploaded, isNull);
+    expect(storage.avatarPath, isNull);
+    expect(storage.avatarOwnerId, isNull);
+  });
+
+  testWidgets("unsupported avatar format reports accurately without false success", (
+    tester,
+  ) async {
+    var uploadCalled = false;
+    final storage = FakeTokenStorage(
+      token: "token",
+      role: "STUDENT",
+      name: "Adi Setio",
+      email: "adi.setio@example.com",
+    );
+    await tester.pumpWidget(
+      BookVaultApp(
+        key: const ValueKey("unsupported-format-app"),
+        booksFetcher: (search) async => [_book],
+        tokenStorage: storage,
+        avatarService: _NullDataUrlAvatarService(imageFile.path),
+        avatarUploader: (_) async => uploadCalled = true,
+        loansFetcher: () async => const [],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip("Ganti foto profil"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Dari galeri"));
+    await tester.pumpAndSettle();
+
+    expect(uploadCalled, isFalse);
+    expect(find.textContaining("belum didukung"), findsOneWidget);
+    expect(find.text("Foto profil diperbarui."), findsNothing);
+  });
+
+  testWidgets("413 upload error reports the 300KB limit message", (
+    tester,
+  ) async {
+    final service = _FakeAvatarService(imageFile.path);
+    await pumpLoggedIn(
+      tester,
+      avatarService: service,
+      avatarUploader: (_) async =>
+          throw ApiException("Terlalu besar", statusCode: 413),
+    );
+
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip("Ganti foto profil"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Dari galeri"));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("maks. 300KB"), findsOneWidget);
+  });
+
+  test("LocalAvatarService validates magic bytes and writes unique filenames", () async {
+    final docsDir = await Directory.systemTemp.createTemp("bv-avatar-docs");
+    addTearDown(() async {
+      if (await docsDir.exists()) await docsDir.delete(recursive: true);
+    });
+    final service = LocalAvatarService(null, () async => docsDir);
+
+    const tinyPng =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+    final firstPath = await service.saveDataUrl(tinyPng);
+    expect(firstPath, isNotNull);
+    expect(await File(firstPath!).exists(), isTrue);
+    expect(await service.readAsDataUrl(firstPath), tinyPng);
+
+    // Wait briefly so microsecond timestamp differs; old file should be pruned.
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    final secondPath = await service.saveDataUrl(tinyPng);
+    expect(secondPath, isNotNull);
+    expect(secondPath, isNot(firstPath));
+    expect(await File(firstPath).exists(), isFalse);
+    expect(await File(secondPath!).exists(), isTrue);
+
+    // Spoofed MIME and corrupt base64 are rejected.
+    expect(await service.saveDataUrl("data:image/png;base64,aGVsbG8="), isNull);
+    expect(await service.saveDataUrl("data:image/png;base64,%%%"), isNull);
+    expect(await service.readAsDataUrl("${docsDir.path}/missing.jpg"), isNull);
+
+    final jpegBytes = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10];
+    final tinyJpeg = "data:image/jpeg;base64,${base64Encode(jpegBytes)}";
+    final jpegPath = await service.saveDataUrl(tinyJpeg);
+    expect(jpegPath, endsWith(".jpg"));
+    expect(await service.readAsDataUrl(jpegPath!), tinyJpeg);
   });
 
   testWidgets("failed server-side delete keeps the local photo", (

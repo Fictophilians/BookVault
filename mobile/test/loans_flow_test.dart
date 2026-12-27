@@ -44,6 +44,15 @@ class FakeTokenStorage extends TokenStorage {
   Future<void> writeAvatarPath(String value) async {}
 
   @override
+  Future<String?> readAvatarOwnerId() async => null;
+
+  @override
+  Future<void> writeAvatarOwnerId(String userId) async {}
+
+  @override
+  Future<void> deleteAvatarOwnerId() async {}
+
+  @override
   Future<void> deleteAvatarPath() async {}
 
   @override

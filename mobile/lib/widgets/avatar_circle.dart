@@ -48,16 +48,9 @@ class AvatarCircle extends StatelessWidget {
     final path = avatarPath?.trim() ?? "";
     Widget avatar = fallback;
     if (path.isNotEmpty && File(path).existsSync()) {
-      final file = File(path);
-      // The picked/restored photo always lands on the same path, so key the
-      // image by its modification time; otherwise the image cache keeps
-      // showing the previous file's decode result until restart.
-      final cacheKey =
-          "$path-${file.lastModifiedSync().microsecondsSinceEpoch}";
       avatar = ClipOval(
         child: Image.file(
-          file,
-          key: ValueKey(cacheKey),
+          File(path),
           width: size,
           height: size,
           fit: BoxFit.cover,

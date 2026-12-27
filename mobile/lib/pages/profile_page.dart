@@ -112,132 +112,126 @@ class ProfileTab extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Stack(
-                        clipBehavior: Clip.hardEdge,
+                      Row(
                         children: [
-                          Row(
+                          Stack(
+                            clipBehavior: Clip.none,
                             children: [
-                              Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  AvatarCircle(
-                                    initials: initials,
-                                    size: 58,
-                                    avatarPath: avatarPath,
-                                    semanticLabel: "Foto profil $displayName",
-                                  ),
-                                  if (isLoggedIn && onChangePhoto != null)
-                                    Positioned(
-                                      right: -8,
-                                      bottom: -8,
-                                      child: IconButton(
-                                        tooltip: "Ganti foto profil",
-                                        onPressed: onChangePhoto,
-                                        icon: Container(
-                                          width: 28,
-                                          height: 28,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: BookVaultColors.primary,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: BookVaultColors.ink,
-                                              width: 2,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.edit_outlined,
-                                            size: 13,
-                                            color: BookVaultColors.onPrimary,
-                                          ),
+                              AvatarCircle(
+                                initials: initials,
+                                size: 58,
+                                avatarPath: avatarPath,
+                                semanticLabel: "Foto profil $displayName",
+                              ),
+                              if (isLoggedIn && onChangePhoto != null)
+                                Positioned(
+                                  right: -8,
+                                  bottom: -8,
+                                  child: IconButton(
+                                    tooltip: "Ganti foto profil",
+                                    onPressed: onChangePhoto,
+                                    icon: Container(
+                                      width: 28,
+                                      height: 28,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: BookVaultColors.primary,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: BookVaultColors.ink,
+                                          width: 2,
                                         ),
-                                        style: IconButton.styleFrom(
-                                          minimumSize: const Size(44, 44),
-                                          maximumSize: const Size(44, 44),
-                                          padding: EdgeInsets.zero,
+                                      ),
+                                      child: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 13,
+                                        color: BookVaultColors.onPrimary,
+                                      ),
+                                    ),
+                                    style: IconButton.styleFrom(
+                                      minimumSize: const Size(44, 44),
+                                      maximumSize: const Size(44, 44),
+                                      padding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: bookVaultSerif(
+                                          fontSize: 25,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.15,
+                                          color: BookVaultColors.onInk,
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            displayName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: bookVaultSerif(
-                                              fontSize: 25,
-                                              fontWeight: FontWeight.w700,
-                                              height: 1.15,
-                                              color: BookVaultColors.onInk,
-                                            ),
-                                          ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: BookVaultColors.onInk.withValues(
+                                          alpha: 0.10,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: BookVaultColors.onInk
-                                                .withValues(alpha: 0.10),
-                                            border: Border.all(
-                                              color: BookVaultColors.onInkMuted
-                                                  .withValues(alpha: 0.5),
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              BookVaultRadii.pill,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            role.toUpperCase(),
-                                            style: bookVaultMono(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 1.2,
-                                              color:
-                                                  BookVaultColors.brassBright,
-                                            ),
-                                          ),
+                                        border: Border.all(
+                                          color: BookVaultColors.onInkMuted
+                                              .withValues(alpha: 0.5),
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.mail_outline,
-                                          size: 15,
-                                          color: BookVaultColors.onInkMuted,
+                                        borderRadius: BorderRadius.circular(
+                                          BookVaultRadii.pill,
                                         ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            maskedEmail,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: BookVaultColors.onInkMuted,
-                                              fontSize: 13,
-                                              height: 1.3,
-                                            ),
-                                          ),
+                                      ),
+                                      child: Text(
+                                        role.toUpperCase(),
+                                        style: bookVaultMono(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 1.2,
+                                          color: BookVaultColors.brassBright,
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 5),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.mail_outline,
+                                      size: 15,
+                                      color: BookVaultColors.onInkMuted,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        maskedEmail,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: BookVaultColors.onInkMuted,
+                                          fontSize: 13,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

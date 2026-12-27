@@ -255,15 +255,45 @@ class _CatalogPageState extends State<CatalogPage> {
       if (path == null || !mounted) return;
       await widget.onAvatarChanged?.call(path);
       if (!mounted) return;
-      // Local-first sync: the photo is already shown; a failed upload is
-      // retried on the next login instead of losing the pick.
+      // Local-first sync: the photo is already shown; report unsupported
+      // formats or oversize payloads honestly instead of claiming success.
       try {
         final dataUrl = await service.readAsDataUrl(path);
-        if (dataUrl != null) await widget.onUploadAvatar?.call(dataUrl);
+        if (dataUrl == null) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "Foto tersimpan di perangkat, tapi formatnya belum didukung untuk sinkronisasi (gunakan JPG/PNG).",
+              ),
+            ),
+          );
+          return;
+        }
+        if (dataUrl.length > LocalAvatarService.maxAvatarDataUrlLength) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "Foto terlalu besar untuk disinkronkan (maks. 300KB). Pilih foto yang lebih kecil.",
+              ),
+            ),
+          );
+          return;
+        }
+        await widget.onUploadAvatar?.call(dataUrl);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Foto profil diperbarui.")),
         );
+      } on ApiException catch (error) {
+        if (!mounted) return;
+        final message = error.statusCode == 413
+            ? "Foto terlalu besar untuk disinkronkan (maks. 300KB). Pilih foto yang lebih kecil."
+            : "Foto tersimpan di perangkat, belum tersync. Coba lagi nanti ya.";
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       } catch (_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
