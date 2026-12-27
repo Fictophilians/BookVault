@@ -120,7 +120,7 @@ class WelcomePage extends StatelessWidget {
                             ),
                             const SizedBox(height: 14),
                             Text(
-                              "Katalog perpustakaan sekolah dalam satu genggaman. "
+                              "Katalog perpustakaan umum dalam satu genggaman. "
                               "Cari, pinjam, dan kembalikan tanpa menyusuri rak.",
                               textAlign: TextAlign.center,
                               style: const TextStyle(

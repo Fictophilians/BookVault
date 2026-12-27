@@ -380,7 +380,7 @@ class ProfileTab extends StatelessWidget {
                       const SectionLabel(label: "Tentang"),
                       const SizedBox(height: 12),
                       const Text(
-                        "BookVault adalah katalog perpustakaan sekolah: cari buku, pinjam selama 7 hari, lalu kembalikan tepat waktu tanpa antre di meja sirkulasi.",
+                        "BookVault adalah katalog perpustakaan umum untuk semua pembaca: cari buku, pinjam selama 7 hari, lalu kembalikan tepat waktu tanpa antre di meja sirkulasi.",
                         style: TextStyle(
                           color: BookVaultColors.muted,
                           fontSize: 13.5,
