@@ -140,6 +140,7 @@ class ProfileTab extends StatelessWidget {
                                     initials: initials,
                                     size: 58,
                                     avatarPath: avatarPath,
+                                    semanticLabel: "Foto profil $displayName",
                                   ),
                                   if (isLoggedIn && onChangePhoto != null)
                                     Positioned(
