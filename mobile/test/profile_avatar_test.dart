@@ -2,6 +2,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:bookvault/main.dart";
+import "package:bookvault/models/app_user.dart";
 import "package:bookvault/models/book.dart";
 import "package:bookvault/pages/login_page.dart";
 import "package:bookvault/pages/welcome_page.dart";
@@ -26,6 +27,7 @@ class _FakeAvatarService implements AvatarService {
 
   final String? pickedPath;
   String? deletedPath;
+  String? savedDataUrl;
   AvatarSource? lastSource;
 
   @override
@@ -44,7 +46,10 @@ class _FakeAvatarService implements AvatarService {
       path == pickedPath ? "data:image/png;base64,iVBORw0KGgo=" : null;
 
   @override
-  Future<String?> saveDataUrl(String dataUrl) async => pickedPath;
+  Future<String?> saveDataUrl(String dataUrl) async {
+    savedDataUrl = dataUrl;
+    return pickedPath;
+  }
 }
 
 void main() {
@@ -71,12 +76,14 @@ void main() {
     AvatarService? avatarService,
     Future<void> Function(String dataUrl)? avatarUploader,
     Future<void> Function()? avatarDeleter,
+    String? avatarPath,
   }) async {
     final storage = FakeTokenStorage(
       token: "token",
       role: "STUDENT",
       name: "Adi Setio",
       email: "adi.setio@example.com",
+      avatarPath: avatarPath,
     );
     await tester.pumpWidget(
       BookVaultApp(
@@ -187,6 +194,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("ANGGOTA"), findsOneWidget);
+    // No giant initials watermark behind the hero anymore: the only "AS"
+    // text left is the avatar monogram itself.
+    expect(find.text("AS"), findsOneWidget);
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
     expect(
       find.textContaining("perpustakaan umum untuk semua pembaca"),
       findsOneWidget,
@@ -214,5 +226,118 @@ void main() {
     expect(size.height, closeTo(132, 0.5));
     expect(size.height / size.width, closeTo(1.5, 0.02));
     expect(tester.takeException(), isNull);
+  });
+
+  Future<void> loginThroughWelcome(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(FilledButton, "Mulai"));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), "adi@example.com");
+    await tester.enterText(fields.at(1), "rahasia123");
+    await tester.ensureVisible(find.widgetWithText(FilledButton, "Masuk"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, "Masuk"));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("login restores the backend-synced avatar to local storage", (
+    tester,
+  ) async {
+    final service = _FakeAvatarService(imageFile.path);
+    final storage = FakeTokenStorage();
+    await tester.pumpWidget(
+      BookVaultApp(
+        booksFetcher: (search) async => [_book],
+        tokenStorage: storage,
+        avatarService: service,
+        loansFetcher: () async => const [],
+        authenticator:
+            ({
+              required isRegister,
+              required name,
+              required email,
+              required password,
+            }) async => AuthSession(
+              token: "tok",
+              user: AppUser(
+                id: "u1",
+                name: "Adi Setio",
+                email: email,
+                role: "STUDENT",
+                avatarUrl: "data:image/png;base64,iVBORw0KGgo=",
+              ),
+            ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await loginThroughWelcome(tester);
+
+    expect(service.savedDataUrl, "data:image/png;base64,iVBORw0KGgo=");
+    expect(storage.avatarPath, imageFile.path);
+
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets("login retries uploading an unsynced local avatar", (
+    tester,
+  ) async {
+    final service = _FakeAvatarService(imageFile.path);
+    final storage = FakeTokenStorage(avatarPath: imageFile.path);
+    String? uploaded;
+    await tester.pumpWidget(
+      BookVaultApp(
+        booksFetcher: (search) async => [_book],
+        tokenStorage: storage,
+        avatarService: service,
+        avatarUploader: (dataUrl) async => uploaded = dataUrl,
+        loansFetcher: () async => const [],
+        authenticator:
+            ({
+              required isRegister,
+              required name,
+              required email,
+              required password,
+            }) async => AuthSession(
+              token: "tok",
+              user: AppUser(
+                id: "u1",
+                name: "Adi Setio",
+                email: email,
+                role: "STUDENT",
+              ),
+            ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await loginThroughWelcome(tester);
+
+    expect(uploaded, "data:image/png;base64,iVBORw0KGgo=");
+  });
+
+  testWidgets("failed server-side delete keeps the local photo", (
+    tester,
+  ) async {
+    final storage = await pumpLoggedIn(
+      tester,
+      avatarPath: imageFile.path,
+      avatarDeleter: () async => throw Exception("server down"),
+    );
+
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+
+    await tester.tap(find.byTooltip("Ganti foto profil"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Hapus foto profil"));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("gagal dihapus di server"), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(storage.avatarPath, imageFile.path);
   });
 }
