@@ -156,6 +156,7 @@ void main() {
       expect(storage.token, "session-token");
       expect(storage.role, "STUDENT");
       expect(storage.name, "Adi Setio");
+      expect(storage.email, "adi@example.com");
     },
   );
 
@@ -164,6 +165,7 @@ void main() {
       token: "token",
       role: "STUDENT",
       name: "Adi",
+      email: "adi@example.com",
     );
     await tester.pumpWidget(
       BookVaultApp(
@@ -178,9 +180,14 @@ void main() {
 
     await tester.tap(find.byTooltip("Keluar"));
     await tester.pumpAndSettle();
+    expect(find.text("Keluar dari BookVault?"), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, "Keluar"));
+    await tester.pumpAndSettle();
 
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(storage.token, isNull);
     expect(storage.name, isNull);
+    expect(storage.email, isNull);
   });
 }

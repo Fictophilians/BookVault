@@ -1,5 +1,5 @@
 name: bookvault
-description: "BookVault — katalog dan peminjaman buku perpustakaan sekolah."
+description: "BookVault — katalog dan peminjaman buku perpustakaan umum."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -38,6 +38,8 @@ dependencies:
   google_fonts: ^8.2.1
   flutter_secure_storage: ^11.2.0
   intl: ^0.20.3
+  image_picker: ^1.2.4
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

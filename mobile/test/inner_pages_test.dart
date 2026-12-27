@@ -66,10 +66,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text("PINJAMAN SAYA"), findsOneWidget);
-      expect(find.text("AKTIF"), findsOneWidget);
+      expect(find.text("PERLU PERHATIAN"), findsOneWidget);
       expect(find.text("RIWAYAT"), findsOneWidget);
       expect(find.textContaining("Telat"), findsOneWidget);
-      expect(find.textContaining("Denda"), findsOneWidget);
+      expect(find.textContaining("Denda"), findsWidgets);
       expect(tester.takeException(), isNull, reason: "loans at $size");
 
       await tester.pumpWidget(

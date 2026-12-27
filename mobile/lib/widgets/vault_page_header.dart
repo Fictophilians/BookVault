@@ -12,6 +12,7 @@ class VaultPageHeader extends StatelessWidget {
     this.subtitle,
     this.bottom,
     this.onBack,
+    this.showBack = true,
   });
 
   final String eyebrow;
@@ -19,6 +20,9 @@ class VaultPageHeader extends StatelessWidget {
   final String? subtitle;
   final Widget? bottom;
   final VoidCallback? onBack;
+
+  /// Bottom-nav tabs set this false: the tab itself is the way back.
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +42,7 @@ class VaultPageHeader extends StatelessWidget {
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 horizontal,
-                8,
+                showBack ? 8 : 20,
                 horizontal,
                 bottom == null ? 24 : 0,
               ),
@@ -49,27 +53,28 @@ class VaultPageHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            tooltip: "Kembali",
-                            onPressed:
-                                onBack ??
-                                () => Navigator.of(context).maybePop(),
-                            icon: const Icon(Icons.arrow_back),
-                            color: BookVaultColors.onInk,
-                            style: IconButton.styleFrom(
-                              backgroundColor: BookVaultColors.onInk.withValues(
-                                alpha: 0.08,
+                      if (showBack) ...[
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: "Kembali",
+                              onPressed:
+                                  onBack ??
+                                  () => Navigator.of(context).maybePop(),
+                              icon: const Icon(Icons.arrow_back),
+                              color: BookVaultColors.onInk,
+                              style: IconButton.styleFrom(
+                                backgroundColor: BookVaultColors.onInk
+                                    .withValues(alpha: 0.08),
+                                minimumSize: const Size(44, 44),
+                                maximumSize: const Size(44, 44),
+                                padding: EdgeInsets.zero,
                               ),
-                              minimumSize: const Size(44, 44),
-                              maximumSize: const Size(44, 44),
-                              padding: EdgeInsets.zero,
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       Text(
                         eyebrow.toUpperCase(),
                         style: bookVaultMono(

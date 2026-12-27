@@ -33,6 +33,30 @@ class _FakeTokenStorage extends TokenStorage {
   Future<void> writeName(String value) async {}
 
   @override
+  Future<String?> readEmail() async => "admin@bookvault.sch.id";
+
+  @override
+  Future<void> writeEmail(String value) async {}
+
+  @override
+  Future<String?> readAvatarPath() async => null;
+
+  @override
+  Future<void> writeAvatarPath(String value) async {}
+
+  @override
+  Future<String?> readAvatarOwnerId() async => null;
+
+  @override
+  Future<void> writeAvatarOwnerId(String userId) async {}
+
+  @override
+  Future<void> deleteAvatarOwnerId() async {}
+
+  @override
+  Future<void> deleteAvatarPath() async {}
+
+  @override
   Future<void> delete() async {
     token = null;
     role = null;
@@ -60,19 +84,20 @@ void main() {
         home: Scaffold(
           body: AdminBooksPage(
             fetcher: (search) async => [_book],
-          onCreate: ({
-            required title,
-            required author,
-            required genre,
-            required copiesTotal,
-          }) async {
-            captured = {
-              "title": title,
-              "author": author,
-              "genre": genre,
-              "copiesTotal": copiesTotal,
-            };
-            },
+            onCreate:
+                ({
+                  required title,
+                  required author,
+                  required genre,
+                  required copiesTotal,
+                }) async {
+                  captured = {
+                    "title": title,
+                    "author": author,
+                    "genre": genre,
+                    "copiesTotal": copiesTotal,
+                  };
+                },
           ),
         ),
       ),
@@ -96,7 +121,9 @@ void main() {
     expect(find.text("Buku berhasil ditambahkan."), findsOneWidget);
   });
 
-  testWidgets("admin loans page force-returns after confirmation", (tester) async {
+  testWidgets("admin loans page force-returns after confirmation", (
+    tester,
+  ) async {
     final now = DateTime.now();
     final loan = Loan(
       id: "loan-1",

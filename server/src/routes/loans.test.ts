@@ -108,6 +108,7 @@ class FakeLoanRepo implements LoanRepo {
         email: "",
         passwordHash: "",
         role: "STUDENT",
+        avatarUrl: null,
         createdAt: now,
         updatedAt: now,
       },

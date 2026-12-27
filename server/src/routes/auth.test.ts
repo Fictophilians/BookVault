@@ -21,6 +21,7 @@ class FakeUserRepo implements UserRepo {
       email: data.email,
       passwordHash: data.passwordHash,
       role: "STUDENT",
+      avatarUrl: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -38,11 +39,19 @@ class FakeUserRepo implements UserRepo {
     }
     return null;
   }
+
+  async setAvatar(id: string, avatarUrl: string | null): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) throw new Error("user not found");
+    user.avatarUrl = avatarUrl;
+    user.updatedAt = new Date();
+    return user;
+  }
 }
 
 const repo = new FakeUserRepo();
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "512kb" }));
 app.use("/api/auth", createAuthRouter(repo, { jwtSecret: SECRET }));
 app.get("/api/admin-only", requireAuth(SECRET), requireRole("ADMIN"), (_req, res) => {
   res.json({ ok: true });
@@ -138,6 +147,100 @@ describe("auth routes", () => {
     assert.equal(res.status, 200);
     const body = (await res.json()) as { user: Record<string, unknown> };
     assert.equal(body.user.email, "adi@example.com");
+  });
+
+  it("syncs a valid avatar and returns it from /me", async () => {
+    const tinyPng =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+    const res = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ avatar: tinyPng }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { user: Record<string, unknown> };
+    assert.equal(body.user.avatarUrl, tinyPng);
+
+    const me = await fetch(`${base}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const meBody = (await me.json()) as { user: Record<string, unknown> };
+    assert.equal(meBody.user.avatarUrl, tinyPng);
+
+    const tinyJpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).toString("base64")}`;
+    const jpegRes = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ avatar: tinyJpeg }),
+    });
+    assert.equal(jpegRes.status, 200);
+    const jpegBody = (await jpegRes.json()) as { user: Record<string, unknown> };
+    assert.equal(jpegBody.user.avatarUrl, tinyJpeg);
+  });
+
+  it("rejects invalid, spoofed, oversized, and unauthenticated avatar uploads", async () => {
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+
+    const invalid = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ avatar: "data:text/plain;base64,aGVsbG8=" }),
+    });
+    assert.equal(invalid.status, 400);
+
+    const spoofedPng = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ avatar: "data:image/png;base64,aGVsbG8=" }),
+    });
+    assert.equal(spoofedPng.status, 400);
+
+    const truncatedPngHeader = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ avatar: "data:image/png;base64,iVBORw==" }),
+    });
+    assert.equal(truncatedPngHeader.status, 400);
+
+    const oversized = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        avatar: `data:image/jpeg;base64,${"A".repeat(420_000)}`,
+      }),
+    });
+    assert.equal(oversized.status, 413);
+
+    const unauthenticated = await fetch(`${base}/api/auth/avatar`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ avatar: "data:image/png;base64,iVBORw0KGgo=" }),
+    });
+    assert.equal(unauthenticated.status, 401);
+  });
+
+  it("deletes the synced avatar and requires auth", async () => {
+    const unauthenticated = await fetch(`${base}/api/auth/avatar`, {
+      method: "DELETE",
+    });
+    assert.equal(unauthenticated.status, 401);
+
+    const res = await fetch(`${base}/api/auth/avatar`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { user: Record<string, unknown> };
+    assert.equal(body.user.avatarUrl, null);
   });
 
   it("blocks students from admin-only routes but allows admins", async () => {

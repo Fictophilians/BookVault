@@ -3,12 +3,13 @@ import "package:flutter/services.dart";
 
 import "models/app_user.dart";
 import "models/book.dart";
+import "models/loan.dart";
 import "pages/admin_page.dart";
 import "pages/catalog_page.dart";
 import "pages/login_page.dart";
-import "pages/my_loans_page.dart";
 import "pages/welcome_page.dart";
 import "services/api_client.dart";
+import "services/avatar_service.dart";
 import "services/token_storage.dart";
 import "theme.dart";
 import "widgets/brand_mark.dart";
@@ -24,12 +25,22 @@ class BookVaultApp extends StatefulWidget {
     this.tokenStorage,
     this.borrowBookOverride,
     this.authenticator,
+    this.loansFetcher,
+    this.loanReturner,
+    this.avatarService,
+    this.avatarUploader,
+    this.avatarDeleter,
   });
 
   final BooksFetcher? booksFetcher;
   final TokenStorage? tokenStorage;
   final Future<void> Function(Book book)? borrowBookOverride;
   final Authenticator? authenticator;
+  final Future<List<Loan>> Function()? loansFetcher;
+  final Future<void> Function(Loan loan)? loanReturner;
+  final AvatarService? avatarService;
+  final Future<void> Function(String dataUrl)? avatarUploader;
+  final Future<void> Function()? avatarDeleter;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -37,10 +48,16 @@ class BookVaultApp extends StatefulWidget {
 
 class _BookVaultAppState extends State<BookVaultApp> {
   late final TokenStorage _tokenStorage = widget.tokenStorage ?? TokenStorage();
+  late final AvatarService _avatarService =
+      widget.avatarService ?? LocalAvatarService();
   final _navigatorKey = GlobalKey<NavigatorState>();
   String? _token;
   String? _role;
+  String? _userId;
   String? _userName;
+  String? _userEmail;
+  String? _avatarPath;
+  String? _avatarOwnerId;
   bool _authLoaded = false;
   bool _guestBrowsing = false;
 
@@ -54,6 +71,9 @@ class _BookVaultAppState extends State<BookVaultApp> {
     String? token;
     String? role;
     String? name;
+    String? email;
+    String? avatarPath;
+    String? avatarOwnerId;
     try {
       token = await _tokenStorage.read();
     } catch (_) {
@@ -70,11 +90,35 @@ class _BookVaultAppState extends State<BookVaultApp> {
     } catch (_) {
       name = null;
     }
+    try {
+      email = await _tokenStorage.readEmail();
+    } catch (_) {
+      email = null;
+    }
+    try {
+      avatarPath = await _tokenStorage.readAvatarPath();
+    } catch (_) {
+      avatarPath = null;
+    }
+    try {
+      avatarOwnerId = await _tokenStorage.readAvatarOwnerId();
+    } catch (_) {
+      avatarOwnerId = null;
+    }
     if (!mounted) return;
     setState(() {
       _token = token;
       _role = role;
       _userName = (name == null || name.trim().isEmpty) ? null : name.trim();
+      _userEmail = (email == null || email.trim().isEmpty)
+          ? null
+          : email.trim();
+      _avatarPath = (avatarPath == null || avatarPath.trim().isEmpty)
+          ? null
+          : avatarPath.trim();
+      _avatarOwnerId = (avatarOwnerId == null || avatarOwnerId.trim().isEmpty)
+          ? null
+          : avatarOwnerId.trim();
       _authLoaded = true;
     });
   }
@@ -89,15 +133,76 @@ class _BookVaultAppState extends State<BookVaultApp> {
               await _tokenStorage.write(session.token);
               await _tokenStorage.writeRole(session.user.role);
               await _tokenStorage.writeName(session.user.name);
+              await _tokenStorage.writeEmail(session.user.email);
             } catch (_) {
               // Keep the in-memory session even if persistence fails.
             }
             if (!mounted) return;
+            // Restore the backend-synced avatar, or retry uploading a local
+            // photo that belongs to this same user. Both are best effort so
+            // login still completes offline.
+            var restoredAvatarPath = _avatarPath;
+            var restoredAvatarOwnerId = _avatarOwnerId;
+            final sessionUserId = session.user.id.trim();
+            final syncedAvatar = session.user.avatarUrl;
+            if (syncedAvatar != null && syncedAvatar.isNotEmpty) {
+              try {
+                final localPath = await _avatarService.saveDataUrl(
+                  syncedAvatar,
+                );
+                if (localPath != null) {
+                  restoredAvatarPath = localPath;
+                  restoredAvatarOwnerId = sessionUserId.isEmpty
+                      ? null
+                      : sessionUserId;
+                  await _tokenStorage.writeAvatarPath(localPath);
+                  if (restoredAvatarOwnerId != null) {
+                    await _tokenStorage.writeAvatarOwnerId(
+                      restoredAvatarOwnerId,
+                    );
+                  } else {
+                    await _tokenStorage.deleteAvatarOwnerId();
+                  }
+                }
+              } catch (_) {
+                // Keep the previously local avatar, if any.
+              }
+            } else if (_avatarPath != null &&
+                sessionUserId.isNotEmpty &&
+                _avatarOwnerId == sessionUserId) {
+              try {
+                final dataUrl = await _avatarService.readAsDataUrl(
+                  _avatarPath!,
+                );
+                if (dataUrl != null) {
+                  await _uploadAvatarToBackend(dataUrl, token: session.token);
+                }
+              } catch (_) {
+                // Unsynced local photo stays local; retried next login.
+              }
+            } else if (_avatarPath != null) {
+              // Local photo belongs to a different (or unknown) account:
+              // never leak it into the newly logged-in profile.
+              restoredAvatarPath = null;
+              restoredAvatarOwnerId = null;
+              try {
+                await _tokenStorage.deleteAvatarPath();
+                await _tokenStorage.deleteAvatarOwnerId();
+              } catch (_) {
+                // Best effort cleanup only.
+              }
+            }
+            if (!mounted) return;
             final name = session.user.name.trim();
+            final email = session.user.email.trim();
             setState(() {
               _token = session.token;
               _role = session.user.role;
+              _userId = sessionUserId.isEmpty ? null : sessionUserId;
               _userName = name.isEmpty ? null : name;
+              _userEmail = email.isEmpty ? null : email;
+              _avatarPath = restoredAvatarPath;
+              _avatarOwnerId = restoredAvatarOwnerId;
               _guestBrowsing = false;
             });
             if (context.mounted) Navigator.of(context).pop();
@@ -124,21 +229,38 @@ class _BookVaultAppState extends State<BookVaultApp> {
     await ApiClient().borrowBook(token, book.id);
   }
 
-  void _openLoans() {
+  Future<List<Loan>> _fetchMyLoans() {
+    if (widget.loansFetcher != null) return widget.loansFetcher!();
     final token = _token;
-    if (token == null) {
-      _openLogin();
+    if (token == null) return Future.value(const []);
+    return ApiClient().fetchMyLoans(token);
+  }
+
+  Future<void> _returnLoan(Loan loan) {
+    if (widget.loanReturner != null) return widget.loanReturner!(loan);
+    final token = _token;
+    if (token == null) return Future.value();
+    return ApiClient().returnLoan(token, loan.id);
+  }
+
+  Future<void> _uploadAvatarToBackend(String dataUrl, {String? token}) async {
+    if (widget.avatarUploader != null) {
+      await widget.avatarUploader!(dataUrl);
       return;
     }
-    final client = ApiClient();
-    _navigatorKey.currentState!.push(
-      MaterialPageRoute<void>(
-        builder: (context) => MyLoansPage(
-          fetcher: () => client.fetchMyLoans(token),
-          onReturn: (loan) => client.returnLoan(token, loan.id),
-        ),
-      ),
-    );
+    final activeToken = token ?? _token;
+    if (activeToken == null) throw StateError("Sesi tidak ada.");
+    await ApiClient().uploadAvatar(activeToken, dataUrl);
+  }
+
+  Future<void> _deleteAvatarFromBackend() async {
+    if (widget.avatarDeleter != null) {
+      await widget.avatarDeleter!();
+      return;
+    }
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    await ApiClient().deleteAvatar(token);
   }
 
   void _openAdmin() {
@@ -169,7 +291,39 @@ class _BookVaultAppState extends State<BookVaultApp> {
     );
   }
 
+  Future<void> _handleAvatarChanged(String? path) async {
+    if (!mounted) return;
+    final ownerId = path == null ? null : _userId;
+    setState(() {
+      _avatarPath = path;
+      _avatarOwnerId = ownerId;
+    });
+    try {
+      if (path == null) {
+        await _tokenStorage.deleteAvatarPath();
+        await _tokenStorage.deleteAvatarOwnerId();
+      } else {
+        await _tokenStorage.writeAvatarPath(path);
+        if (ownerId != null) {
+          await _tokenStorage.writeAvatarOwnerId(ownerId);
+        } else {
+          await _tokenStorage.deleteAvatarOwnerId();
+        }
+      }
+    } catch (_) {
+      // Keep the in-memory avatar even if persistence fails.
+    }
+  }
+
   Future<void> _logout() async {
+    final avatarPath = _avatarPath;
+    if (avatarPath != null) {
+      try {
+        await _avatarService.deleteAvatar(avatarPath);
+      } catch (_) {
+        // Best effort: storage cleanup below still clears the path.
+      }
+    }
     try {
       await _tokenStorage.delete();
     } catch (_) {
@@ -179,7 +333,11 @@ class _BookVaultAppState extends State<BookVaultApp> {
     setState(() {
       _token = null;
       _role = null;
+      _userId = null;
       _userName = null;
+      _userEmail = null;
+      _avatarPath = null;
+      _avatarOwnerId = null;
       _guestBrowsing = false;
     });
   }
@@ -189,7 +347,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: const Scaffold(
-          backgroundColor: BookVaultColors.ink,
+          backgroundColor: BookVaultColors.primary,
           body: Center(
             child: BrandMark(
               markSize: 64,
@@ -204,13 +362,21 @@ class _BookVaultAppState extends State<BookVaultApp> {
       return WelcomePage(onStart: _openLogin, onBrowse: _browseAsGuest);
     }
     return CatalogPage(
+      key: ValueKey("catalog-${_token != null}"),
       fetcher: widget.booksFetcher,
       isLoggedIn: _token != null,
       userName: _userName,
+      userEmail: _userEmail,
+      avatarPath: _avatarPath,
+      avatarService: _avatarService,
+      onAvatarChanged: _handleAvatarChanged,
+      onUploadAvatar: _uploadAvatarToBackend,
+      onDeleteAvatar: _deleteAvatarFromBackend,
       onLoginTap: _openLogin,
       onLogout: _logout,
       onBorrow: _borrowBook,
-      onOpenLoans: _openLoans,
+      loansFetcher: _fetchMyLoans,
+      onReturnLoan: _returnLoan,
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,
     );

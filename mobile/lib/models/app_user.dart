@@ -4,12 +4,16 @@ class AppUser {
     required this.name,
     required this.email,
     required this.role,
+    this.avatarUrl,
   });
 
   final String id;
   final String name;
   final String email;
   final String role;
+
+  /// Synced profile photo as a data URL (or null when none is stored).
+  final String? avatarUrl;
 
   bool get isAdmin => role == "ADMIN";
 
@@ -19,6 +23,7 @@ class AppUser {
       name: json["name"]?.toString() ?? "",
       email: json["email"]?.toString() ?? "",
       role: json["role"]?.toString() ?? "STUDENT",
+      avatarUrl: json["avatarUrl"]?.toString(),
     );
   }
 }

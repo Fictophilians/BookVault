@@ -16,7 +16,8 @@ if (!jwtSecret && process.env.NODE_ENV === "production") {
   throw new Error("JWT_SECRET wajib diisi di production.");
 }
 
-app.use(express.json());
+// 512kb room for base64 avatar data URLs on top of normal JSON payloads.
+app.use(express.json({ limit: "512kb" }));
 
 app.get("/api/health", async (_req, res) => {
   try {
@@ -47,6 +48,18 @@ app.use(
     res: express.Response,
     _next: express.NextFunction,
   ) => {
+    const errType =
+      typeof err === "object" && err !== null && "type" in err
+        ? (err as { type?: unknown }).type
+        : undefined;
+    if (errType === "entity.too.large") {
+      res.status(413).json({ error: "Payload terlalu besar." });
+      return;
+    }
+    if (errType === "entity.parse.failed") {
+      res.status(400).json({ error: "Format JSON tidak valid." });
+      return;
+    }
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   },

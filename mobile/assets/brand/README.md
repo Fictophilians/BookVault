@@ -32,10 +32,10 @@ background terang maupun gelap.
   aset PNG terdaftar di `pubspec.yaml`.
 - Android: adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` + foreground paper
   di tiap density, background `@color/ic_launcher_background`), legacy icon
-  rounded-square teal, dan splash ink + mark paper di
+  rounded-square teal, dan splash teal + mark paper di
   `drawable-*/splash_mark.png` / `drawable*/launch_background.xml` (termasuk
   `values-v31`/`values-night-v31` untuk Android 12+, dengan ikon status bar
-  terang di atas latar ink).
+  terang di atas latar teal).
 - Foto hero layar Welcome/Login/Register ada di `../photos/` - lihat
   `../photos/CREDITS.md` untuk fotografer dan lisensi Unsplash.
 

@@ -442,7 +442,7 @@ class _AuthHero extends StatelessWidget {
                       Text(
                         isRegister
                             ? "Mulai koleksi bacaanmu di rak perpustakaan."
-                            : "Rak perpustakaan sekolah, sekarang di ujung jempol.",
+                            : "Rak perpustakaan umum, sekarang di ujung jempol.",
                         style: TextStyle(
                           color: BookVaultColors.onInkMuted,
                           fontSize: narrow ? 12 : 13,

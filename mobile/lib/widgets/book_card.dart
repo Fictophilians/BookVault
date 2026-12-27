@@ -93,39 +93,44 @@ class BookCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Container(
-            height: 92,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: spineColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: 8,
-                  child: ColoredBox(
-                    color: Colors.white.withValues(alpha: 0.16),
+          // Portrait cover like a real book (2:3), centered on the card.
+          Center(
+            child: Container(
+              key: const ValueKey("book-cover"),
+              width: 88,
+              height: 132,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: spineColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 8,
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
                   ),
-                ),
-                Center(
-                  child: ExcludeSemantics(
-                    child: Text(
-                      _initials(book.title),
-                      style: bookVaultSerif(
-                        fontSize: 26,
-                        color: BookVaultColors.surface,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        height: 1,
+                  Center(
+                    child: ExcludeSemantics(
+                      child: Text(
+                        _initials(book.title),
+                        style: bookVaultSerif(
+                          fontSize: 30,
+                          color: BookVaultColors.surface,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          height: 1,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 10),
