@@ -1,6 +1,6 @@
 # BookVault
 
-Aplikasi perpustakaan sekolah: katalog buku yang bisa dicari, peminjaman per
+Aplikasi perpustakaan umum: katalog buku yang bisa dicari, peminjaman per
 pengguna dengan tenggat dan denda, serta panel admin untuk katalog dan daftar
 overdue. Client mobile ada di `mobile/` (Flutter) dan backend di `server/`
 (Express + TypeScript + Prisma + PostgreSQL).
