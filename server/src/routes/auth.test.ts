@@ -21,6 +21,7 @@ class FakeUserRepo implements UserRepo {
       email: data.email,
       passwordHash: data.passwordHash,
       role: "STUDENT",
+      avatarUrl: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -37,6 +38,14 @@ class FakeUserRepo implements UserRepo {
       if (user.id === id) return user;
     }
     return null;
+  }
+
+  async setAvatar(id: string, avatarUrl: string | null): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) throw new Error("user not found");
+    user.avatarUrl = avatarUrl;
+    user.updatedAt = new Date();
+    return user;
   }
 }
 

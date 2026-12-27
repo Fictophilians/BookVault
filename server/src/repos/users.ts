@@ -11,6 +11,7 @@ export interface UserRepo {
   create(data: NewUser): Promise<User>;
   findByEmail(email: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
+  setAvatar(id: string, avatarUrl: string | null): Promise<User>;
 }
 
 export const prismaUserRepo: UserRepo = {
@@ -22,5 +23,8 @@ export const prismaUserRepo: UserRepo = {
   },
   async findById(id: string) {
     return prisma.user.findUnique({ where: { id } });
+  },
+  async setAvatar(id: string, avatarUrl: string | null) {
+    return prisma.user.update({ where: { id }, data: { avatarUrl } });
   },
 };
