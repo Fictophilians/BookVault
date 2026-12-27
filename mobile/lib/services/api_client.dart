@@ -1,4 +1,6 @@
+import "dart:async";
 import "dart:convert";
+import "dart:io";
 
 import "package:http/http.dart" as http;
 
@@ -23,8 +25,36 @@ class ApiClient {
   /// limit and leaves room for a cold start, which can exceed 15s.
   static const _requestTimeout = Duration(seconds: 30);
 
+  Future<http.Response> _send(Future<http.Response> Function() run) async {
+    try {
+      return await run().timeout(_requestTimeout);
+    } on TimeoutException {
+      throw ApiException("Koneksi ke server terlalu lama. Coba lagi ya.");
+    } on SocketException {
+      throw ApiException(
+        "Tidak bisa terhubung ke server. Periksa koneksi internet kamu dan coba lagi.",
+      );
+    } on http.ClientException {
+      throw ApiException(
+        "Tidak bisa terhubung ke server. Periksa koneksi internet kamu dan coba lagi.",
+      );
+    }
+  }
+
+  Map<String, dynamic> _decodeJson(http.Response response) {
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes))
+          as Map<String, dynamic>;
+    } on FormatException {
+      throw ApiException(
+        "Respons server tidak valid. Coba lagi ya.",
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
   Future<http.Response> _get(Uri url, {Map<String, String>? headers}) {
-    return _client.get(url, headers: headers).timeout(_requestTimeout);
+    return _send(() => _client.get(url, headers: headers));
   }
 
   Future<http.Response> _post(
@@ -32,9 +62,19 @@ class ApiClient {
     Map<String, String>? headers,
     Object? body,
   }) {
-    return _client
-        .post(url, headers: headers, body: body)
-        .timeout(_requestTimeout);
+    return _send(() => _client.post(url, headers: headers, body: body));
+  }
+
+  Future<http.Response> _put(
+    Uri url, {
+    Map<String, String>? headers,
+    Object? body,
+  }) {
+    return _send(() => _client.put(url, headers: headers, body: body));
+  }
+
+  Future<http.Response> _delete(Uri url, {Map<String, String>? headers}) {
+    return _send(() => _client.delete(url, headers: headers));
   }
 
   Future<String> register(String name, String email, String password) async {
@@ -71,48 +111,44 @@ class ApiClient {
       Uri.parse("$_baseUrl/api/auth/me"),
       headers: {"Authorization": "Bearer $token"},
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode != 200) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Sesi tidak valid (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     return AppUser.fromJson(Map<String, dynamic>.from(decoded["user"] as Map));
   }
 
   Future<AppUser> uploadAvatar(String token, String avatarDataUrl) async {
-    final response = await _client
-        .put(
-          Uri.parse("$_baseUrl/api/auth/avatar"),
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer $token",
-          },
-          body: jsonEncode({"avatar": avatarDataUrl}),
-        )
-        .timeout(_requestTimeout);
+    final response = await _put(
+      Uri.parse("$_baseUrl/api/auth/avatar"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"avatar": avatarDataUrl}),
+    );
     return _decodeUserResponse(response, "Foto profil gagal disimpan");
   }
 
   Future<AppUser> deleteAvatar(String token) async {
-    final response = await _client
-        .delete(
-          Uri.parse("$_baseUrl/api/auth/avatar"),
-          headers: {"Authorization": "Bearer $token"},
-        )
-        .timeout(_requestTimeout);
+    final response = await _delete(
+      Uri.parse("$_baseUrl/api/auth/avatar"),
+      headers: {"Authorization": "Bearer $token"},
+    );
     return _decodeUserResponse(response, "Foto profil gagal dihapus");
   }
 
   AppUser _decodeUserResponse(http.Response response, String fallbackMessage) {
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode != 200) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "$fallbackMessage (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     return AppUser.fromJson(Map<String, dynamic>.from(decoded["user"] as Map));
@@ -127,12 +163,12 @@ class ApiClient {
       headers: {"Content-Type": "application/json"},
       body: jsonEncode(body),
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Autentikasi gagal (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     final token = decoded["token"]?.toString();
@@ -155,11 +191,11 @@ class ApiClient {
       },
       body: jsonEncode({"bookId": bookId}),
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         decoded["error"]?.toString() ?? "Pinjam gagal (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
@@ -170,12 +206,12 @@ class ApiClient {
       Uri.parse("$_baseUrl/api/loans/$loanId/return"),
       headers: {"Authorization": "Bearer $token"},
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Pengembalian gagal (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
@@ -186,12 +222,12 @@ class ApiClient {
       Uri.parse("$_baseUrl/api/loans/me"),
       headers: {"Authorization": "Bearer $token"},
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode != 200) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Gagal memuat pinjaman (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     final rawLoans = decoded["loans"] as List<dynamic>? ?? const [];
@@ -208,12 +244,12 @@ class ApiClient {
       uri,
       headers: {"Authorization": "Bearer $token"},
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode != 200) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Gagal memuat pinjaman (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     final rawLoans = decoded["loans"] as List<dynamic>? ?? const [];
@@ -242,12 +278,12 @@ class ApiClient {
         "copiesTotal": copiesTotal,
       }),
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Tambah buku gagal (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     return Book.fromJson(Map<String, dynamic>.from(decoded["book"] as Map));
@@ -258,12 +294,12 @@ class ApiClient {
       Uri.parse("$_baseUrl/api/admin/loans/$loanId/return"),
       headers: {"Authorization": "Bearer $token"},
     );
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Pengembalian gagal (${response.statusCode})",
+        statusCode: response.statusCode,
       );
     }
     return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
@@ -276,10 +312,12 @@ class ApiClient {
     ).replace(queryParameters: trimmed.isEmpty ? null : {"q": trimmed});
     final response = await _get(uri);
     if (response.statusCode != 200) {
-      throw ApiException("GET /api/books failed: ${response.statusCode}");
+      throw ApiException(
+        "GET /api/books failed: ${response.statusCode}",
+        statusCode: response.statusCode,
+      );
     }
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final decoded = _decodeJson(response);
     final rawBooks = decoded["books"] as List<dynamic>? ?? const [];
     return rawBooks
         .map((item) => Book.fromJson(Map<String, dynamic>.from(item as Map)))
@@ -288,8 +326,9 @@ class ApiClient {
 }
 
 class ApiException implements Exception {
-  ApiException(this.message);
+  ApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;
