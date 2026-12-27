@@ -63,6 +63,8 @@ class CatalogPage extends StatefulWidget {
     this.avatarPath,
     this.avatarService,
     this.onAvatarChanged,
+    this.onUploadAvatar,
+    this.onDeleteAvatar,
     this.onLoginTap,
     this.onLogout,
     this.onBorrow,
@@ -79,6 +81,8 @@ class CatalogPage extends StatefulWidget {
   final String? avatarPath;
   final AvatarService? avatarService;
   final Future<void> Function(String? path)? onAvatarChanged;
+  final Future<void> Function(String dataUrl)? onUploadAvatar;
+  final Future<void> Function()? onDeleteAvatar;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;
@@ -214,6 +218,21 @@ class _CatalogPageState extends State<CatalogPage> {
 
     try {
       if (action == _AvatarAction.remove) {
+        // Server-first: if the backend delete fails the photo stays, so it
+        // cannot resurrect on the next login.
+        try {
+          await widget.onDeleteAvatar?.call();
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "Foto profil gagal dihapus di server. Coba lagi ya.",
+              ),
+            ),
+          );
+          return;
+        }
         final oldPath = widget.avatarPath;
         await widget.onAvatarChanged?.call(null);
         if (oldPath != null) {
@@ -236,9 +255,25 @@ class _CatalogPageState extends State<CatalogPage> {
       if (path == null || !mounted) return;
       await widget.onAvatarChanged?.call(path);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Foto profil diperbarui.")));
+      // Local-first sync: the photo is already shown; a failed upload is
+      // retried on the next login instead of losing the pick.
+      try {
+        final dataUrl = await service.readAsDataUrl(path);
+        if (dataUrl != null) await widget.onUploadAvatar?.call(dataUrl);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Foto profil diperbarui.")),
+        );
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Foto tersimpan di perangkat, belum tersync. Coba lagi nanti ya.",
+            ),
+          ),
+        );
+      }
     } catch (error) {
       debugPrint(error.toString());
       if (!mounted) return;

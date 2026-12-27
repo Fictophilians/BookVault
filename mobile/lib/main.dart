@@ -28,6 +28,8 @@ class BookVaultApp extends StatefulWidget {
     this.loansFetcher,
     this.loanReturner,
     this.avatarService,
+    this.avatarUploader,
+    this.avatarDeleter,
   });
 
   final BooksFetcher? booksFetcher;
@@ -37,6 +39,8 @@ class BookVaultApp extends StatefulWidget {
   final Future<List<Loan>> Function()? loansFetcher;
   final Future<void> Function(Loan loan)? loanReturner;
   final AvatarService? avatarService;
+  final Future<void> Function(String dataUrl)? avatarUploader;
+  final Future<void> Function()? avatarDeleter;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -123,6 +127,37 @@ class _BookVaultAppState extends State<BookVaultApp> {
               // Keep the in-memory session even if persistence fails.
             }
             if (!mounted) return;
+            // Restore the backend-synced avatar, or retry uploading a local
+            // photo that never synced. Both are best effort: login proceeds
+            // with whatever is available locally.
+            var restoredAvatarPath = _avatarPath;
+            final syncedAvatar = session.user.avatarUrl;
+            if (syncedAvatar != null && syncedAvatar.isNotEmpty) {
+              try {
+                final localPath = await _avatarService.saveDataUrl(
+                  syncedAvatar,
+                );
+                if (localPath != null) {
+                  restoredAvatarPath = localPath;
+                  await _tokenStorage.writeAvatarPath(localPath);
+                }
+              } catch (_) {
+                // Keep the previously local avatar, if any.
+              }
+            } else if (_avatarPath != null) {
+              try {
+                final dataUrl = await _avatarService.readAsDataUrl(
+                  _avatarPath!,
+                );
+                if (dataUrl != null) {
+                  _token = session.token;
+                  await _uploadAvatarToBackend(dataUrl);
+                }
+              } catch (_) {
+                // Unsynced local photo stays local; retried next login.
+              }
+            }
+            if (!mounted) return;
             final name = session.user.name.trim();
             final email = session.user.email.trim();
             setState(() {
@@ -130,6 +165,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
               _role = session.user.role;
               _userName = name.isEmpty ? null : name;
               _userEmail = email.isEmpty ? null : email;
+              _avatarPath = restoredAvatarPath;
               _guestBrowsing = false;
             });
             if (context.mounted) Navigator.of(context).pop();
@@ -168,6 +204,26 @@ class _BookVaultAppState extends State<BookVaultApp> {
     final token = _token;
     if (token == null) return Future.value();
     return ApiClient().returnLoan(token, loan.id);
+  }
+
+  Future<void> _uploadAvatarToBackend(String dataUrl) async {
+    if (widget.avatarUploader != null) {
+      await widget.avatarUploader!(dataUrl);
+      return;
+    }
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    await ApiClient().uploadAvatar(token, dataUrl);
+  }
+
+  Future<void> _deleteAvatarFromBackend() async {
+    if (widget.avatarDeleter != null) {
+      await widget.avatarDeleter!();
+      return;
+    }
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    await ApiClient().deleteAvatar(token);
   }
 
   void _openAdmin() {
@@ -265,6 +321,8 @@ class _BookVaultAppState extends State<BookVaultApp> {
       avatarPath: _avatarPath,
       avatarService: _avatarService,
       onAvatarChanged: _handleAvatarChanged,
+      onUploadAvatar: _uploadAvatarToBackend,
+      onDeleteAvatar: _deleteAvatarFromBackend,
       onLoginTap: _openLogin,
       onLogout: _logout,
       onBorrow: _borrowBook,

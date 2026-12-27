@@ -69,6 +69,8 @@ void main() {
   Future<FakeTokenStorage> pumpLoggedIn(
     WidgetTester tester, {
     AvatarService? avatarService,
+    Future<void> Function(String dataUrl)? avatarUploader,
+    Future<void> Function()? avatarDeleter,
   }) async {
     final storage = FakeTokenStorage(
       token: "token",
@@ -81,6 +83,8 @@ void main() {
         booksFetcher: (search) async => [_book],
         tokenStorage: storage,
         avatarService: avatarService,
+        avatarUploader: avatarUploader ?? (_) async {},
+        avatarDeleter: avatarDeleter ?? () async {},
         loansFetcher: () async => const [],
       ),
     );
@@ -92,7 +96,14 @@ void main() {
     "picking a gallery photo shows it on the profile and persists the path",
     (tester) async {
       final service = _FakeAvatarService(imageFile.path);
-      final storage = await pumpLoggedIn(tester, avatarService: service);
+      String? uploadedDataUrl;
+      var deletedSynced = false;
+      final storage = await pumpLoggedIn(
+        tester,
+        avatarService: service,
+        avatarUploader: (dataUrl) async => uploadedDataUrl = dataUrl,
+        avatarDeleter: () async => deletedSynced = true,
+      );
 
       await tester.tap(find.text("Akun"));
       await tester.pumpAndSettle();
@@ -109,6 +120,7 @@ void main() {
 
       expect(service.lastSource, AvatarSource.gallery);
       expect(storage.avatarPath, imageFile.path);
+      expect(uploadedDataUrl, "data:image/png;base64,iVBORw0KGgo=");
       expect(find.byType(Image), findsOneWidget);
 
       await tester.tap(find.byTooltip("Ganti foto profil"));
@@ -116,6 +128,7 @@ void main() {
       await tester.tap(find.text("Hapus foto profil"));
       await tester.pumpAndSettle();
 
+      expect(deletedSynced, isTrue);
       expect(service.deletedPath, imageFile.path);
       expect(storage.avatarPath, isNull);
       expect(find.byType(Image), findsNothing);
