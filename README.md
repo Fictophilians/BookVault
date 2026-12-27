@@ -13,9 +13,10 @@ login/register, katalog, pinjam/kembali, serta panel admin. Tampilan mobile
 memakai arah editorial "perpustakaan hangat": header tinta, headline Anton,
 kartu katalog bernomor, dan bottom nav Beranda/Pinjaman/Akun sebagai tab
 geser dengan state yang dipertahankan. Tab Akun menampilkan profil dengan
-email ter-masking (`ad***@domain`), dan splash screen memakai latar teal
-utama. Tamu yang menekan Pinjam/Pinjaman mendapat prompt masuk berupa
-bottom sheet tanpa meninggalkan katalog.
+email ter-masking (`ad***@domain`) dan foto profil tersinkronisasi ke backend
+(`PUT/DELETE /api/auth/avatar`), dengan splash screen berlatar teal utama.
+Tamu yang menekan Pinjam/Pinjaman mendapat prompt masuk berupa bottom sheet
+tanpa meninggalkan katalog.
 
 ## Backend
 
@@ -77,6 +78,11 @@ nilai aslinya jangan pernah di-commit):
 
 Catatan:
 
+- Migrasi `20261227131610_add_user_avatar` menambah kolom `avatarUrl` untuk
+  endpoint `PUT /api/auth/avatar` dan `DELETE /api/auth/avatar` (validasi
+  JPEG/PNG magic byte, batas 300KB, JSON body limit `512kb`). Pastikan backend
+  di Vercel sudah ter-deploy ulang supaya endpoint avatar aktif di
+  preview/production.
 - Migrasi dijalankan dari mesin lokal terhadap database yang sama (`npm run db:deploy -w server` membaca `DIRECT_URL` dari `server/.env`) — tidak perlu migrasi otomatis saat deploy.
 - Deployment protection Vercel (SSO) dimatikan untuk project ini karena API-nya
   memang publik — pengamannya JWT di level aplikasi, bukan login Vercel.
