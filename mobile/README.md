@@ -54,5 +54,7 @@ Nilai `API_BASE_URL` tidak memakai suffix `/api`.
 
 ## Catatan rilis
 
-Hanya build debug yang sudah diverifikasi di perangkat fisik. Rilis production
-(`main`) masih ditahan; backend preview dipakai untuk pengujian mobile.
+Build release APK v0.2.0+1 mengarah ke backend production stabil
+`https://bookvault-zeta-ten.vercel.app` (di-deploy dari `main`, PR #18).
+Release APK masih memakai debug signing key untuk pengujian/demo portfolio
+(bukan distribusi Play Store).

@@ -9,9 +9,8 @@
 /// The value must NOT include the `/api` suffix; the client appends paths.
 const apiBaseUrl = String.fromEnvironment(
   "API_BASE_URL",
-  // Current live deployment. Swap for the stable production domain once
-  // `main` is promoted on Vercel (preview URLs are per-deployment).
-  defaultValue: "https://bookvault-ht1x8xx49-team-adi3.vercel.app",
+  // Stable Vercel production domain promoted from `main` (PR #18).
+  defaultValue: "https://bookvault-zeta-ten.vercel.app",
 );
 
 /// Trim trailing slashes so `https://host/` and `https://host` both yield
