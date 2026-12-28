@@ -7,8 +7,8 @@ overdue. Client mobile ada di `mobile/` (Flutter) dan backend di `server/`
 
 Spesifikasi produk: `docs/PRD.md` (dokumen lokal, tidak di-track Git).
 
-Status: backend live di Vercel preview; aplikasi mobile Flutter sudah terhubung
-ke backend tersebut dan mencakup Welcome pra-auth (dengan jelajah katalog tamu),
+Status: backend live di Vercel production (`https://bookvault-zeta-ten.vercel.app`);
+aplikasi mobile Flutter sudah terhubung ke backend tersebut dan mencakup Welcome pra-auth (dengan jelajah katalog tamu),
 login/register, katalog, pinjam/kembali, serta panel admin. Tampilan mobile
 memakai arah editorial "perpustakaan hangat": header tinta, headline Anton,
 kartu katalog bernomor, dan bottom nav Beranda/Pinjaman/Akun sebagai tab
@@ -82,16 +82,14 @@ Catatan:
 
 - Migrasi `20261227131610_add_user_avatar` menambah kolom `avatarUrl` untuk
   endpoint `PUT /api/auth/avatar` dan `DELETE /api/auth/avatar` (validasi
-  JPEG/PNG magic byte, batas 300KB, JSON body limit `512kb`). Pastikan backend
-  di Vercel sudah ter-deploy ulang supaya endpoint avatar aktif di
-  preview/production.
+  JPEG/PNG magic byte, batas 300KB, JSON body limit `512kb`).
 - Migrasi dijalankan dari mesin lokal terhadap database yang sama (`npm run db:deploy -w server` membaca `DIRECT_URL` dari `server/.env`) — tidak perlu migrasi otomatis saat deploy.
 - Deployment protection Vercel (SSO) dimatikan untuk project ini karena API-nya
   memang publik — pengamannya JWT di level aplikasi, bukan login Vercel.
 
-Status deploy (25 Des 2026): preview terverifikasi live —
-`GET /api/health` membalas `{"ok":true,"db":"up"}` dan `GET /api/books`
-mengembalikan 8 buku seed. URL preview yang sedang dipakai mobile:
-`https://bookvault-ht1x8xx49-team-adi3.vercel.app`. Production menyusul dari
-branch `main` setelah PR `develop → main` di-merge (GitHub repo sudah terhubung
-ke project Vercel `bookvault`, production branch = `main`).
+Status deploy (28 Des 2026): production terverifikasi live dari `main` (PR #18) —
+`GET /api/health` membalas `{"ok":true,"db":"up","service":"bookvault"}`,
+`GET /api/books?page=1&limit=2` membalas data terpaginasi (`total: 30` buku
+seed), `PUT/DELETE /api/auth/avatar` aktif (mengembalikan `401` tanpa token),
+dan JSON rusak mengembalikan `400`. URL production default mobile:
+`https://bookvault-zeta-ten.vercel.app`.
