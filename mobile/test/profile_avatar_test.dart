@@ -198,6 +198,68 @@ void main() {
     },
   );
 
+  testWidgets("tapping the avatar previews the photo without edit options", (
+    tester,
+  ) async {
+    await pumpLoggedIn(tester, avatarPath: imageFile.path);
+
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    final inkWell = tester.widget<InkWell>(
+      find.byKey(const ValueKey("avatar-preview")),
+    );
+    inkWell.onTap!.call();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    // Preview shows the photo large, but no change/remove actions.
+    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.text("Dari galeri"), findsNothing);
+    expect(find.text("Ambil foto"), findsNothing);
+    expect(find.text("Hapus foto profil"), findsNothing);
+    expect(find.text("Ganti foto profil"), findsNothing);
+    final previewSize = tester.getSize(find.byType(Image).last);
+    expect(previewSize.width, greaterThan(150));
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets("avatar preview falls back to monogram without a photo", (
+    tester,
+  ) async {
+    await pumpLoggedIn(tester);
+
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    final inkWell = tester.widget<InkWell>(
+      find.byKey(const ValueKey("avatar-preview")),
+    );
+    inkWell.onTap!.call();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Image), findsNothing);
+    expect(find.text("Adi Setio"), findsWidgets);
+    // Hero pill plus the preview dialog pill while the dialog is open.
+    expect(find.text("ANGGOTA"), findsWidgets);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text("Adi Setio"), findsOneWidget);
+  });
+
   testWidgets("cancelling the logout dialog keeps the session", (tester) async {
     final storage = await pumpLoggedIn(tester);
 
