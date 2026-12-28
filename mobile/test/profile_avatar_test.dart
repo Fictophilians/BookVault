@@ -209,10 +209,10 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
-    final inkWell = tester.widget<InkWell>(
+    final detector = tester.widget<GestureDetector>(
       find.byKey(const ValueKey("avatar-preview")),
     );
-    inkWell.onTap!.call();
+    detector.onTap!.call();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
@@ -242,10 +242,10 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
-    final inkWell = tester.widget<InkWell>(
+    final detector = tester.widget<GestureDetector>(
       find.byKey(const ValueKey("avatar-preview")),
     );
-    inkWell.onTap!.call();
+    detector.onTap!.call();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();

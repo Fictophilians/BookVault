@@ -204,22 +204,26 @@ class ProfileTab extends StatelessWidget {
                               Semantics(
                                 button: true,
                                 label: "Lihat foto profil $displayName",
-                                child: Material(
-                                  color: Colors.transparent,
-                                  shape: const CircleBorder(),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    key: const ValueKey("avatar-preview"),
-                                    customBorder: const CircleBorder(),
-                                    onTap: () => _showPhotoPreview(
-                                      context,
-                                      initials: initials,
-                                      displayName: displayName,
-                                      role: role,
+                                child: GestureDetector(
+                                  key: const ValueKey("avatar-preview"),
+                                  onTap: () => _showPhotoPreview(
+                                    context,
+                                    initials: initials,
+                                    displayName: displayName,
+                                    role: role,
+                                  ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: BookVaultColors.onInk.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                      ),
                                     ),
                                     child: AvatarCircle(
                                       initials: initials,
-                                      size: 58,
+                                      size: 64,
                                       avatarPath: avatarPath,
                                     ),
                                   ),
@@ -227,26 +231,26 @@ class ProfileTab extends StatelessWidget {
                               ),
                               if (isLoggedIn && onChangePhoto != null)
                                 Positioned(
-                                  right: -6,
-                                  bottom: -6,
+                                  right: -4,
+                                  bottom: -4,
                                   child: IconButton(
                                     tooltip: "Ganti foto profil",
                                     onPressed: onChangePhoto,
                                     icon: Container(
-                                      width: 20,
-                                      height: 20,
+                                      width: 22,
+                                      height: 22,
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
                                         color: BookVaultColors.primary,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: BookVaultColors.ink,
-                                          width: 1.5,
+                                          color: BookVaultColors.surface,
+                                          width: 2,
                                         ),
                                       ),
                                       child: const Icon(
                                         Icons.edit_outlined,
-                                        size: 10,
+                                        size: 11,
                                         color: BookVaultColors.onPrimary,
                                       ),
                                     ),
