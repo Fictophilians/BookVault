@@ -958,8 +958,17 @@ class _CatalogTabState extends State<_CatalogTab> {
                             _buildError()
                           else if (_books.isEmpty)
                             _buildEmpty()
-                          else
+                          else ...[
                             _buildGrid(crossAxisCount),
+                            if (_paged && _totalPages > 1) ...[
+                              const SizedBox(height: 20),
+                              _CatalogPager(
+                                page: _page,
+                                totalPages: _totalPages,
+                                onPageSelected: _goToPage,
+                              ),
+                            ],
+                          ],
                         ],
                       ),
                     ),
@@ -975,43 +984,6 @@ class _CatalogTabState extends State<_CatalogTab> {
                 height: topInset,
                 child: const IgnorePointer(
                   child: ColoredBox(color: BookVaultColors.ink),
-                ),
-              ),
-            // Members: page controls stay pinned at the very bottom of the
-            // Beranda tab (above the bottom nav), outside the scroll area.
-            if (_paged && _totalPages > 1)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: BookVaultColors.paper,
-                    border: Border(
-                      top: BorderSide(color: BookVaultColors.border),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontal,
-                        10,
-                        horizontal,
-                        10,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1120),
-                          child: _CatalogPager(
-                            page: _page,
-                            totalPages: _totalPages,
-                            onPageSelected: _goToPage,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
           ],
