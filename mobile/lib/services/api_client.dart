@@ -10,6 +10,8 @@ import "../models/book.dart";
 import "../models/loan.dart";
 
 typedef BooksFetcher = Future<List<Book>> Function(String search);
+typedef PagedBooksFetcher =
+    Future<PagedBooks> Function(String search, int page, int limit);
 
 class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
@@ -322,6 +324,26 @@ class ApiClient {
     return rawBooks
         .map((item) => Book.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
+  }
+
+  Future<PagedBooks> fetchBooksPaged(String search, int page, int limit) async {
+    final trimmed = search.trim();
+    final query = <String, String>{
+      "page": "$page",
+      "limit": "$limit",
+      if (trimmed.isNotEmpty) "q": trimmed,
+    };
+    final uri = Uri.parse(
+      "$_baseUrl/api/books",
+    ).replace(queryParameters: query);
+    final response = await _get(uri);
+    if (response.statusCode != 200) {
+      throw ApiException(
+        "GET /api/books failed: ${response.statusCode}",
+        statusCode: response.statusCode,
+      );
+    }
+    return PagedBooks.fromJson(_decodeJson(response));
   }
 }
 

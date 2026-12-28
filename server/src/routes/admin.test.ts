@@ -64,6 +64,20 @@ const fakeBooks: BookRepo = {
       availableCopies: book.copiesTotal - activeLoanCount(book.id),
     }));
   },
+  async listBooksPaged(_search, page, limit) {
+    const all = booksState.map((book) => ({
+      ...book,
+      availableCopies: book.copiesTotal - activeLoanCount(book.id),
+    }));
+    const start = (page - 1) * limit;
+    return {
+      books: all.slice(start, start + limit),
+      page,
+      limit,
+      total: all.length,
+      totalPages: Math.ceil(all.length / limit),
+    };
+  },
   async findById(id: string) {
     return booksState.find((book) => book.id === id) ?? null;
   },

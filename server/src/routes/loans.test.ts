@@ -37,6 +37,17 @@ const fakeBooks: BookRepo = {
   async listBooks() {
     return books.map((book) => ({ ...book, availableCopies: book.copiesTotal }));
   },
+  async listBooksPaged(_search, page, limit) {
+    const all = books.map((book) => ({ ...book, availableCopies: book.copiesTotal }));
+    const start = (page - 1) * limit;
+    return {
+      books: all.slice(start, start + limit),
+      page,
+      limit,
+      total: all.length,
+      totalPages: Math.ceil(all.length / limit),
+    };
+  },
   async findById(id: string) {
     return books.find((book) => book.id === id) ?? null;
   },

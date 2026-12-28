@@ -83,6 +83,13 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_availableBook],
+        pagedBooksFetcher: (search, page, limit) async => PagedBooks(
+          books: [_availableBook],
+          page: page,
+          limit: limit,
+          total: 1,
+          totalPages: 1,
+        ),
         tokenStorage: FakeTokenStorage("test-token"),
         borrowBookOverride: (book) async => borrowed = book,
       ),
