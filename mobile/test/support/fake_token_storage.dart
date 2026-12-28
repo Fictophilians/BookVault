@@ -1,3 +1,4 @@
+import "package:bookvault/models/book.dart";
 import "package:bookvault/services/token_storage.dart";
 
 /// In-memory TokenStorage for widget tests.
@@ -70,4 +71,31 @@ class FakeTokenStorage extends TokenStorage {
     avatarPath = null;
     avatarOwnerId = null;
   }
+}
+
+/// Paged fetcher stub for logged-in catalog tests: wraps a fixed book list
+/// with paging metadata (or an empty page when no books are given).
+Future<PagedBooks> Function(String, int, int) fakePagedFetcher(
+  List<Book> books,
+) {
+  return (search, page, limit) async {
+    final needle = search.trim().toLowerCase();
+    final filtered = needle.isEmpty
+        ? books
+        : books
+              .where(
+                (b) =>
+                    b.title.toLowerCase().contains(needle) ||
+                    b.author.toLowerCase().contains(needle),
+              )
+              .toList();
+    final start = (page - 1) * limit;
+    return PagedBooks(
+      books: filtered.skip(start).take(limit).toList(),
+      page: page,
+      limit: limit,
+      total: filtered.length,
+      totalPages: filtered.isEmpty ? 1 : (filtered.length / limit).ceil(),
+    );
+  };
 }

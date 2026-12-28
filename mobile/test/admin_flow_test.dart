@@ -8,6 +8,8 @@ import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:google_fonts/google_fonts.dart";
 
+import "support/fake_token_storage.dart";
+
 class _FakeTokenStorage extends TokenStorage {
   _FakeTokenStorage(this.token, this.role);
 
@@ -164,6 +166,7 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_book],
+        pagedBooksFetcher: fakePagedFetcher([_book]),
         tokenStorage: _FakeTokenStorage("token", "ADMIN"),
       ),
     );
@@ -180,6 +183,7 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_book],
+        pagedBooksFetcher: fakePagedFetcher([_book]),
         tokenStorage: _FakeTokenStorage("token", "STUDENT"),
       ),
     );

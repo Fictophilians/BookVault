@@ -71,6 +71,7 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_book],
+        pagedBooksFetcher: fakePagedFetcher([_book]),
         tokenStorage: FakeTokenStorage(
           token: "token",
           role: "STUDENT",
@@ -131,6 +132,7 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_book],
+        pagedBooksFetcher: fakePagedFetcher([_book]),
         tokenStorage: FakeTokenStorage(
           token: "token",
           role: "STUDENT",

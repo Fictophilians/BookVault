@@ -50,6 +50,7 @@ void main() {
       await tester.pumpWidget(
         BookVaultApp(
           booksFetcher: (search) async => [_book],
+          pagedBooksFetcher: fakePagedFetcher([_book]),
           tokenStorage: FakeTokenStorage(),
         ),
       );
@@ -72,6 +73,7 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_book],
+        pagedBooksFetcher: fakePagedFetcher([_book]),
         tokenStorage: FakeTokenStorage(),
       ),
     );
@@ -97,6 +99,7 @@ void main() {
       await tester.pumpWidget(
         BookVaultApp(
           booksFetcher: (search) async => [_book],
+          pagedBooksFetcher: fakePagedFetcher([_book]),
           tokenStorage: storage,
           authenticator:
               ({
@@ -170,6 +173,7 @@ void main() {
     await tester.pumpWidget(
       BookVaultApp(
         booksFetcher: (search) async => [_book],
+        pagedBooksFetcher: fakePagedFetcher([_book]),
         tokenStorage: storage,
       ),
     );

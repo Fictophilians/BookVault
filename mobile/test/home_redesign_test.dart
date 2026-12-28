@@ -42,6 +42,7 @@ Future<void> _pumpGuestHome(WidgetTester tester, {Size? size}) async {
     BookVaultApp(
       key: ValueKey("home-app-${_appKey++}"),
       booksFetcher: _fakeFetch,
+      pagedBooksFetcher: fakePagedFetcher(_books),
       tokenStorage: FakeTokenStorage(),
     ),
   );
@@ -171,6 +172,7 @@ void main() {
       BookVaultApp(
         key: ValueKey("home-app-${_appKey++}"),
         booksFetcher: _fakeFetch,
+        pagedBooksFetcher: fakePagedFetcher(_books),
         tokenStorage: storage,
       ),
     );
@@ -210,6 +212,7 @@ void main() {
       BookVaultApp(
         key: ValueKey("home-app-${_appKey++}"),
         booksFetcher: _fakeFetch,
+        pagedBooksFetcher: fakePagedFetcher(_books),
         tokenStorage: FakeTokenStorage(token: "test-token", role: "STUDENT"),
       ),
     );
@@ -230,6 +233,7 @@ void main() {
       BookVaultApp(
         key: ValueKey("home-app-${_appKey++}"),
         booksFetcher: _fakeFetch,
+        pagedBooksFetcher: fakePagedFetcher(_books),
         tokenStorage: FakeTokenStorage(
           token: "admin-token",
           role: "ADMIN",

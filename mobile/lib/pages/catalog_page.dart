@@ -70,6 +70,7 @@ class CatalogPage extends StatefulWidget {
     this.onBorrow,
     this.loansFetcher,
     this.onReturnLoan,
+    this.pagedFetcher,
     this.isAdmin = false,
     this.onOpenAdmin,
   });
@@ -88,6 +89,7 @@ class CatalogPage extends StatefulWidget {
   final Future<void> Function(Book book)? onBorrow;
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
+  final PagedBooksFetcher? pagedFetcher;
   final bool isAdmin;
   final VoidCallback? onOpenAdmin;
 
@@ -405,6 +407,8 @@ class _CatalogPageState extends State<CatalogPage> {
               _KeepAliveTab(
                 child: _CatalogTab(
                   fetcher: widget._fetcher ?? ApiClient().fetchBooks,
+                  pagedFetcher:
+                      widget.pagedFetcher ?? ApiClient().fetchBooksPaged,
                   greetingName: _greetingName,
                   avatarPath: widget.avatarPath,
                   isLoggedIn: widget.isLoggedIn,
@@ -651,6 +655,7 @@ class _GuestPromptSheet extends StatelessWidget {
 class _CatalogTab extends StatefulWidget {
   const _CatalogTab({
     required this.fetcher,
+    required this.pagedFetcher,
     required this.greetingName,
     this.avatarPath,
     required this.isLoggedIn,
@@ -664,6 +669,7 @@ class _CatalogTab extends StatefulWidget {
   });
 
   final BooksFetcher fetcher;
+  final PagedBooksFetcher pagedFetcher;
   final String greetingName;
   final String? avatarPath;
   final bool isLoggedIn;
@@ -680,39 +686,63 @@ class _CatalogTab extends StatefulWidget {
 }
 
 class _CatalogTabState extends State<_CatalogTab> {
+  static const _pageLimit = 12;
+
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   List<Book> _books = const [];
   bool _loading = true;
   bool _hasError = false;
   Timer? _debounce;
   int _requestId = 0;
 
+  // Members browse the catalog one page at a time; guests always get the
+  // full list in a single fetch.
+  int _page = 1;
+  int _totalPages = 1;
+  int _total = 0;
+
+  bool get _paged => widget.isLoggedIn;
+
   @override
   void initState() {
     super.initState();
-    _load("");
+    _load("", 1);
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _load(String query) async {
+  Future<void> _load(String query, int page) async {
     final requestId = ++_requestId;
     setState(() {
       _loading = true;
       _hasError = false;
     });
     try {
-      final results = await widget.fetcher(query);
-      if (!mounted || requestId != _requestId) return;
-      setState(() {
-        _books = results;
-        _loading = false;
-      });
+      if (_paged) {
+        final result = await widget.pagedFetcher(query, page, _pageLimit);
+        if (!mounted || requestId != _requestId) return;
+        setState(() {
+          _books = result.books;
+          _page = result.page;
+          _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
+          _total = result.total;
+          _loading = false;
+        });
+      } else {
+        final results = await widget.fetcher(query);
+        if (!mounted || requestId != _requestId) return;
+        setState(() {
+          _books = results;
+          _loading = false;
+        });
+      }
     } catch (error) {
       if (!mounted || requestId != _requestId) return;
       debugPrint(error.toString());
@@ -726,12 +756,22 @@ class _CatalogTabState extends State<_CatalogTab> {
   void _onSearchChanged(String value) {
     setState(() {});
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () => _load(value));
+    _debounce = Timer(const Duration(milliseconds: 300), () => _load(value, 1));
   }
 
   void _resetSearch() {
     _searchController.clear();
-    _load("");
+    _load("", 1);
+  }
+
+  void _goToPage(int page) {
+    if (page < 1 || page > _totalPages || page == _page) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+    _load(_searchController.text, page);
   }
 
   Future<void> _confirmBorrow(Book book) async {
@@ -769,7 +809,7 @@ class _CatalogTabState extends State<_CatalogTab> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Buku berhasil dipinjam.")));
-      await _load(_searchController.text);
+      await _load(_searchController.text, _paged ? _page : 1);
       widget.onBorrowSuccess?.call();
     } catch (error) {
       if (!mounted) return;
@@ -808,7 +848,7 @@ class _CatalogTabState extends State<_CatalogTab> {
       title: "Katalog tidak bisa dimuat",
       message: "Terjadi masalah saat mengambil data buku. Coba lagi sebentar.",
       action: FilledButton(
-        onPressed: () => _load(_searchController.text),
+        onPressed: () => _load(_searchController.text, _paged ? _page : 1),
         child: const Text("Coba lagi"),
       ),
     );
@@ -841,7 +881,7 @@ class _CatalogTabState extends State<_CatalogTab> {
       ),
       itemBuilder: (context, index) => BookCard(
         book: _books[index],
-        index: index,
+        index: _paged ? (_page - 1) * _pageLimit + index : index,
         fillHeight: true,
         onBorrowTap: widget.onBorrow == null
             ? null
@@ -866,6 +906,7 @@ class _CatalogTabState extends State<_CatalogTab> {
         return Stack(
           children: [
             ListView(
+              controller: _scrollController,
               padding: EdgeInsets.zero,
               children: [
                 _HomeHeader(
@@ -906,6 +947,8 @@ class _CatalogTabState extends State<_CatalogTab> {
                             label: "Katalog Buku",
                             trailing: _loading || _hasError
                                 ? null
+                                : _paged
+                                ? "Halaman $_page dari $_totalPages · $_total judul"
                                 : "${_books.length} judul",
                           ),
                           const SizedBox(height: 12),
@@ -915,8 +958,17 @@ class _CatalogTabState extends State<_CatalogTab> {
                             _buildError()
                           else if (_books.isEmpty)
                             _buildEmpty()
-                          else
+                          else ...[
                             _buildGrid(crossAxisCount),
+                            if (_paged && _totalPages > 1) ...[
+                              const SizedBox(height: 20),
+                              _CatalogPager(
+                                page: _page,
+                                totalPages: _totalPages,
+                                onPageSelected: _goToPage,
+                              ),
+                            ],
+                          ],
                         ],
                       ),
                     ),
@@ -937,6 +989,149 @@ class _CatalogTabState extends State<_CatalogTab> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Compact page-number pager for logged-in members: symbol arrows plus the
+/// current page and its neighbours (first/last pinned with ellipses).
+/// Every target stays at least 44px.
+class _CatalogPager extends StatelessWidget {
+  const _CatalogPager({
+    required this.page,
+    required this.totalPages,
+    required this.onPageSelected,
+  });
+
+  final int page;
+  final int totalPages;
+  final ValueChanged<int> onPageSelected;
+
+  List<int?> _visiblePages() {
+    if (totalPages <= 5) {
+      return [for (var p = 1; p <= totalPages; p++) p];
+    }
+    final pages = <int>{
+      1,
+      totalPages,
+      page - 1,
+      page,
+      page + 1,
+    }.where((p) => p >= 1 && p <= totalPages).toList()..sort();
+    final result = <int?>[];
+    for (var i = 0; i < pages.length; i++) {
+      if (i > 0 && pages[i] - pages[i - 1] > 1) result.add(null);
+      result.add(pages[i]);
+    }
+    return result;
+  }
+
+  Widget _pageButton(int target, {required bool current}) {
+    return Semantics(
+      button: true,
+      selected: current,
+      label: "Halaman $target",
+      child: Material(
+        color: current ? BookVaultColors.primary : BookVaultColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BookVaultRadii.control),
+          side: BorderSide(
+            color: current ? BookVaultColors.primary : BookVaultColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: current ? null : () => onPageSelected(target),
+          child: Container(
+            key: ValueKey("page-$target"),
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            child: Text(
+              "$target",
+              style: TextStyle(
+                color: current
+                    ? BookVaultColors.onPrimary
+                    : BookVaultColors.ink,
+                fontSize: 14,
+                fontWeight: current ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _arrowButton({
+    required IconData icon,
+    required String tooltip,
+    required int target,
+    required bool enabled,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        key: ValueKey(tooltip),
+        onPressed: enabled ? () => onPageSelected(target) : null,
+        icon: Icon(icon, size: 20),
+        color: BookVaultColors.primary,
+        disabledColor: BookVaultColors.muted.withValues(alpha: 0.4),
+        style: IconButton.styleFrom(
+          backgroundColor: BookVaultColors.surface,
+          side: const BorderSide(color: BookVaultColors.border),
+          minimumSize: const Size(44, 44),
+          maximumSize: const Size(44, 44),
+          padding: EdgeInsets.zero,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: "Navigasi halaman katalog, halaman $page dari $totalPages",
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _arrowButton(
+            icon: Icons.chevron_left,
+            tooltip: "Sebelumnya",
+            target: page - 1,
+            enabled: page > 1,
+          ),
+          for (final entry in _visiblePages()) ...[
+            if (entry == null)
+              const SizedBox(
+                width: 24,
+                height: 44,
+                child: Center(
+                  child: Text(
+                    "…",
+                    style: TextStyle(
+                      color: BookVaultColors.muted,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              )
+            else
+              _pageButton(entry, current: entry == page),
+          ],
+          _arrowButton(
+            icon: Icons.chevron_right,
+            tooltip: "Berikutnya",
+            target: page + 1,
+            enabled: page < totalPages,
+          ),
+        ],
+      ),
     );
   }
 }

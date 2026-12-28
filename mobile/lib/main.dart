@@ -30,6 +30,7 @@ class BookVaultApp extends StatefulWidget {
     this.avatarService,
     this.avatarUploader,
     this.avatarDeleter,
+    this.pagedBooksFetcher,
   });
 
   final BooksFetcher? booksFetcher;
@@ -41,6 +42,7 @@ class BookVaultApp extends StatefulWidget {
   final AvatarService? avatarService;
   final Future<void> Function(String dataUrl)? avatarUploader;
   final Future<void> Function()? avatarDeleter;
+  final PagedBooksFetcher? pagedBooksFetcher;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -376,6 +378,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       onLogout: _logout,
       onBorrow: _borrowBook,
       loansFetcher: _fetchMyLoans,
+      pagedFetcher: widget.pagedBooksFetcher,
       onReturnLoan: _returnLoan,
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,
