@@ -31,7 +31,7 @@ model Book {
   updatedAt   DateTime @updatedAt
   loans       Loan[]
 
-  @@index([title])
+  @@unique([title])
   @@index([author])
 }
 

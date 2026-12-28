@@ -36,9 +36,21 @@ const books = [
 ];
 
 async function main() {
-  // Seed data is dev/demo content: reset the catalog before inserting.
-  await prisma.book.deleteMany();
-  await prisma.book.createMany({ data: books });
+  // Upsert by title instead of resetting the catalog: the live DB may hold
+  // books with active loans, and Loan -> Book is Restrict, so a blanket
+  // deleteMany would fail (and wipe loan history). Existing rows keep their
+  // id (and loans); only author/genre/copiesTotal are refreshed.
+  for (const book of books) {
+    await prisma.book.upsert({
+      where: { title: book.title },
+      update: {
+        author: book.author,
+        genre: book.genre,
+        copiesTotal: book.copiesTotal,
+      },
+      create: book,
+    });
+  }
   console.log(`Seeded ${books.length} books.`);
 }
 
