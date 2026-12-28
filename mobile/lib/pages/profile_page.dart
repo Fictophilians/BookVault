@@ -198,70 +198,77 @@ class ProfileTab extends StatelessWidget {
                       const SizedBox(height: 16),
                       Row(
                         children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Semantics(
-                                button: true,
-                                label: "Lihat foto profil $displayName",
-                                child: GestureDetector(
-                                  key: const ValueKey("avatar-preview"),
-                                  onTap: () => _showPhotoPreview(
-                                    context,
-                                    initials: initials,
-                                    displayName: displayName,
-                                    role: role,
-                                  ),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: BookVaultColors.onInk.withValues(
-                                          alpha: 0.08,
-                                        ),
-                                      ),
-                                    ),
-                                    child: AvatarCircle(
-                                      initials: initials,
-                                      size: 64,
-                                      avatarPath: avatarPath,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (isLoggedIn && onChangePhoto != null)
+                          SizedBox(
+                            width: 80,
+                            height: 80,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
                                 Positioned(
-                                  right: -4,
-                                  bottom: -4,
-                                  child: IconButton(
-                                    tooltip: "Ganti foto profil",
-                                    onPressed: onChangePhoto,
-                                    icon: Container(
-                                      width: 22,
-                                      height: 22,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: BookVaultColors.primary,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: BookVaultColors.surface,
-                                          width: 2,
+                                  left: 0,
+                                  top: 0,
+                                  child: Semantics(
+                                    button: true,
+                                    label: "Lihat foto profil $displayName",
+                                    child: GestureDetector(
+                                      key: const ValueKey("avatar-preview"),
+                                      onTap: () => _showPhotoPreview(
+                                        context,
+                                        initials: initials,
+                                        displayName: displayName,
+                                        role: role,
+                                      ),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: BookVaultColors.onInk
+                                                .withValues(alpha: 0.08),
+                                          ),
+                                        ),
+                                        child: AvatarCircle(
+                                          initials: initials,
+                                          size: 64,
+                                          avatarPath: avatarPath,
                                         ),
                                       ),
-                                      child: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 11,
-                                        color: BookVaultColors.onPrimary,
-                                      ),
-                                    ),
-                                    style: IconButton.styleFrom(
-                                      minimumSize: const Size(44, 44),
-                                      maximumSize: const Size(44, 44),
-                                      padding: EdgeInsets.zero,
                                     ),
                                   ),
                                 ),
-                            ],
+                                if (isLoggedIn && onChangePhoto != null)
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: IconButton(
+                                      tooltip: "Ganti foto profil",
+                                      onPressed: onChangePhoto,
+                                      icon: Container(
+                                        width: 24,
+                                        height: 24,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: BookVaultColors.primary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: BookVaultColors.surface,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 12,
+                                          color: BookVaultColors.onPrimary,
+                                        ),
+                                      ),
+                                      style: IconButton.styleFrom(
+                                        minimumSize: const Size(44, 44),
+                                        maximumSize: const Size(44, 44),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
