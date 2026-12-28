@@ -84,6 +84,7 @@ void main() {
     AvatarService? avatarService,
     Future<void> Function(String dataUrl)? avatarUploader,
     Future<void> Function()? avatarDeleter,
+    Future<AppUser> Function(String token)? meFetcher,
     String? avatarPath,
   }) async {
     final storage = FakeTokenStorage(
@@ -101,12 +102,58 @@ void main() {
         avatarService: avatarService,
         avatarUploader: avatarUploader ?? (_) async {},
         avatarDeleter: avatarDeleter ?? () async {},
+        meFetcher: meFetcher,
         loansFetcher: () async => const [],
       ),
     );
     await tester.pumpAndSettle();
     return storage;
   }
+
+  testWidgets(
+    "saved session restores the synced avatar when the local file is gone",
+    (tester) async {
+      final service = _FakeAvatarService(imageFile.path);
+      final storage = await pumpLoggedIn(
+        tester,
+        avatarService: service,
+        meFetcher: (token) async => AppUser(
+          id: "user-1",
+          name: "Adi Setio",
+          email: "adi.setio@example.com",
+          role: "STUDENT",
+          avatarUrl: "data:image/png;base64,iVBORw0KGgo=",
+        ),
+      );
+
+      expect(service.savedDataUrl, "data:image/png;base64,iVBORw0KGgo=");
+      expect(storage.avatarPath, imageFile.path);
+      expect(storage.avatarOwnerId, "user-1");
+
+      await tester.tap(find.text("Akun"));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsOneWidget);
+    },
+  );
+
+  testWidgets("saved session keeps initials when /me has no synced avatar", (
+    tester,
+  ) async {
+    final storage = await pumpLoggedIn(
+      tester,
+      meFetcher: (token) async => AppUser(
+        id: "user-1",
+        name: "Adi Setio",
+        email: "adi.setio@example.com",
+        role: "STUDENT",
+      ),
+    );
+
+    expect(storage.avatarPath, isNull);
+    await tester.tap(find.text("Akun"));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+  });
 
   testWidgets(
     "picking a gallery photo shows it on the profile and persists the path",

@@ -31,6 +31,7 @@ class BookVaultApp extends StatefulWidget {
     this.avatarUploader,
     this.avatarDeleter,
     this.pagedBooksFetcher,
+    this.meFetcher,
   });
 
   final BooksFetcher? booksFetcher;
@@ -43,6 +44,7 @@ class BookVaultApp extends StatefulWidget {
   final Future<void> Function(String dataUrl)? avatarUploader;
   final Future<void> Function()? avatarDeleter;
   final PagedBooksFetcher? pagedBooksFetcher;
+  final Future<AppUser> Function(String token)? meFetcher;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -123,6 +125,45 @@ class _BookVaultAppState extends State<BookVaultApp> {
           : avatarOwnerId.trim();
       _authLoaded = true;
     });
+    // Saved session: pull the synced avatar from the backend when the local
+    // file is gone (e.g. fresh install on a new device). Best effort only —
+    // a network failure keeps the initials fallback and never blocks entry.
+    if (_token != null && _avatarPath == null) {
+      await _restoreSyncedAvatar(_token!);
+    }
+  }
+
+  Future<void> _restoreSyncedAvatar(String token) async {
+    try {
+      final AppUser me;
+      final fetcher = widget.meFetcher;
+      if (fetcher != null) {
+        me = await fetcher(token);
+      } else {
+        me = await ApiClient().fetchMe(token);
+      }
+      if (!mounted) return;
+      final synced = me.avatarUrl;
+      if (synced == null || synced.isEmpty) return;
+      final localPath = await _avatarService.saveDataUrl(synced);
+      if (localPath == null || !mounted) return;
+      final ownerId = me.id.trim();
+      try {
+        await _tokenStorage.writeAvatarPath(localPath);
+        if (ownerId.isNotEmpty) {
+          await _tokenStorage.writeAvatarOwnerId(ownerId);
+        }
+      } catch (_) {
+        // Keep the in-memory restore even if persistence fails.
+      }
+      if (!mounted) return;
+      setState(() {
+        _avatarPath = localPath;
+        if (ownerId.isNotEmpty) _avatarOwnerId = ownerId;
+      });
+    } catch (_) {
+      // Offline or stale token: initials fallback stays.
+    }
   }
 
   Future<void> _openLogin() async {

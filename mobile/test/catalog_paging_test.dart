@@ -98,8 +98,13 @@ void main() {
     expect(find.byTooltip("Berikutnya"), findsOneWidget);
     expect(find.byTooltip("Sebelumnya"), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const ValueKey("page-2")));
-    await tester.pumpAndSettle();
+    // The pager is pinned at the bottom of the Beranda tab: it stays
+    // visible without scrolling the catalog, just above the bottom nav.
+    final pagerCenter = tester.getCenter(find.byKey(const ValueKey("page-2")));
+    final viewport = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(pagerCenter.dy, greaterThan(viewport.height - 220));
+    expect(find.text("Beranda"), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey("page-2")));
     await tester.pumpAndSettle();
 
@@ -107,16 +112,12 @@ void main() {
     expect(find.text("Buku 13"), findsOneWidget);
     expect(find.text("13"), findsOneWidget);
 
-    await tester.ensureVisible(find.byTooltip("Berikutnya"));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip("Berikutnya"));
     await tester.pumpAndSettle();
 
     expect(find.text("Halaman 3 dari 3 · 30 judul"), findsOneWidget);
     expect(find.text("Buku 25"), findsOneWidget);
 
-    await tester.ensureVisible(find.byTooltip("Sebelumnya"));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip("Sebelumnya"));
     await tester.pumpAndSettle();
 
@@ -138,8 +139,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const ValueKey("page-3")));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey("page-3")));
     await tester.pumpAndSettle();
     expect(find.textContaining("Halaman 3 dari 3"), findsOneWidget);
