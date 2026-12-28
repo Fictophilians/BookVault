@@ -125,26 +125,26 @@ class ProfileTab extends StatelessWidget {
                               ),
                               if (isLoggedIn && onChangePhoto != null)
                                 Positioned(
-                                  right: -8,
-                                  bottom: -8,
+                                  right: -6,
+                                  bottom: -6,
                                   child: IconButton(
                                     tooltip: "Ganti foto profil",
                                     onPressed: onChangePhoto,
                                     icon: Container(
-                                      width: 28,
-                                      height: 28,
+                                      width: 20,
+                                      height: 20,
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
                                         color: BookVaultColors.primary,
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: BookVaultColors.ink,
-                                          width: 2,
+                                          width: 1.5,
                                         ),
                                       ),
                                       child: const Icon(
                                         Icons.edit_outlined,
-                                        size: 13,
+                                        size: 10,
                                         color: BookVaultColors.onPrimary,
                                       ),
                                     ),
