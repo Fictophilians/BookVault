@@ -68,6 +68,90 @@ class ProfileTab extends StatelessWidget {
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
 
+  void _showPhotoPreview(
+    BuildContext context, {
+    required String initials,
+    required String displayName,
+    required String role,
+  }) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: BookVaultColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BookVaultRadii.sheet),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: AvatarCircle(
+                  initials: initials,
+                  size: 240,
+                  avatarPath: avatarPath,
+                  semanticLabel: "Foto profil $displayName",
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                displayName,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: bookVaultSerif(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: BookVaultColors.accentSoft,
+                    borderRadius: BorderRadius.circular(BookVaultRadii.pill),
+                  ),
+                  child: Text(
+                    role.toUpperCase(),
+                    style: bookVaultMono(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                      color: BookVaultColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: "Tutup",
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.close, size: 22),
+                  color: BookVaultColors.ink,
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    maximumSize: const Size(44, 44),
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final trimmed = userName?.trim();
@@ -117,11 +201,29 @@ class ProfileTab extends StatelessWidget {
                           Stack(
                             clipBehavior: Clip.none,
                             children: [
-                              AvatarCircle(
-                                initials: initials,
-                                size: 58,
-                                avatarPath: avatarPath,
-                                semanticLabel: "Foto profil $displayName",
+                              Semantics(
+                                button: true,
+                                label: "Lihat foto profil $displayName",
+                                child: Material(
+                                  color: Colors.transparent,
+                                  shape: const CircleBorder(),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    key: const ValueKey("avatar-preview"),
+                                    customBorder: const CircleBorder(),
+                                    onTap: () => _showPhotoPreview(
+                                      context,
+                                      initials: initials,
+                                      displayName: displayName,
+                                      role: role,
+                                    ),
+                                    child: AvatarCircle(
+                                      initials: initials,
+                                      size: 58,
+                                      avatarPath: avatarPath,
+                                    ),
+                                  ),
+                                ),
                               ),
                               if (isLoggedIn && onChangePhoto != null)
                                 Positioned(
