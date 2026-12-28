@@ -16,7 +16,9 @@ geser dengan state yang dipertahankan. Tab Akun menampilkan profil dengan
 email ter-masking (`ad***@domain`) dan foto profil tersinkronisasi ke backend
 (`PUT/DELETE /api/auth/avatar`), dengan splash screen berlatar teal utama.
 Tamu yang menekan Pinjam/Pinjaman mendapat prompt masuk berupa bottom sheet
-tanpa meninggalkan katalog.
+tanpa meninggalkan katalog. Katalog tamu menampilkan semua buku sekaligus,
+sedangkan anggota login menelusuri katalog per halaman (12 buku, kontrol
+nomor halaman `‹ 1 2 3 ›`) lewat `GET /api/books?page=&limit=`.
 
 ## Backend
 
