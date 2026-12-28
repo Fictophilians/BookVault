@@ -1,0 +1,110 @@
+import { Router } from "express";
+import { z } from "zod";
+import { requireAuth, requireRole } from "../middleware/auth.ts";
+import { computeFineAmount, type AdminLoanStatus, type LoanRepo } from "./loans.ts";
+import type { BookRepo } from "./books.ts";
+
+const updateCopiesSchema = z.object({
+  copiesTotal: z.number().int().min(0, "Jumlah salinan tidak boleh negatif."),
+});
+
+const createBookSchema = z.object({
+  title: z.string().trim().min(1, "Judul wajib diisi."),
+  author: z.string().trim().min(1, "Penulis wajib diisi."),
+  genre: z.string().trim().min(1, "Genre wajib diisi."),
+  copiesTotal: z.number().int().min(1, "Jumlah salinan minimal 1."),
+});
+
+const VALID_STATUSES: AdminLoanStatus[] = ["all", "active", "overdue", "returned"];
+
+export function createAdminRouter(deps: {
+  loans: LoanRepo;
+  books: BookRepo;
+  jwtSecret: string;
+  now?: () => Date;
+}) {
+  const router = Router();
+  const now = deps.now ?? (() => new Date());
+
+  router.use(requireAuth(deps.jwtSecret), requireRole("ADMIN"));
+
+  router.post("/books", async (req, res, next) => {
+    try {
+      const parsed = createBookSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
+        return;
+      }
+      const book = await deps.books.create(parsed.data);
+      res.status(201).json({ book: { ...book, availableCopies: book.copiesTotal } });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch("/books/:id", async (req, res, next) => {
+    try {
+      const parsed = updateCopiesSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
+        return;
+      }
+      const book = await deps.books.findById(req.params.id!);
+      if (!book) {
+        res.status(404).json({ error: "Buku tidak ditemukan." });
+        return;
+      }
+
+      const activeLoans = await deps.loans.countActiveByBook(book.id);
+      if (parsed.data.copiesTotal < activeLoans) {
+        res.status(409).json({
+          error: `Jumlah salinan tidak boleh kurang dari ${activeLoans} pinjaman aktif.`,
+        });
+        return;
+      }
+
+      const updated = await deps.books.updateCopies(book.id, parsed.data.copiesTotal);
+      res.json({ book: { ...updated, availableCopies: updated.copiesTotal - activeLoans } });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get("/loans", async (req, res, next) => {
+    try {
+      const rawStatus = typeof req.query.status === "string" ? req.query.status : "all";
+      const status = (VALID_STATUSES as string[]).includes(rawStatus)
+        ? (rawStatus as AdminLoanStatus)
+        : "all";
+      const loans = await deps.loans.findAll(status, now());
+      res.json({ loans });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/loans/:id/return", async (req, res, next) => {
+    try {
+      const loan = await deps.loans.findById(req.params.id!);
+      if (!loan) {
+        res.status(404).json({ error: "Pinjaman tidak ditemukan." });
+        return;
+      }
+      if (loan.returnedAt) {
+        res.status(409).json({ error: "Buku ini sudah dikembalikan." });
+        return;
+      }
+
+      const returnedAt = now();
+      const fineAmount = computeFineAmount(loan.dueAt, returnedAt);
+      const updated = await deps.loans.markReturned(loan.id, returnedAt, fineAmount);
+      res.json({ loan: updated });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}
+
+export { computeFineAmount };

@@ -1,8 +1,38 @@
 import { Router } from "express";
 import type { Book } from "@prisma/client";
 
+export type BookWithAvailability = Book & { availableCopies: number };
+
+export interface NewBook {
+  title: string;
+  author: string;
+  genre: string;
+  copiesTotal: number;
+}
+
+export interface PagedBooks {
+  books: BookWithAvailability[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface BookRepo {
-  listBooks(search: string): Promise<Book[]>;
+  listBooks(search: string): Promise<BookWithAvailability[]>;
+  listBooksPaged(search: string, page: number, limit: number): Promise<PagedBooks>;
+  findById(id: string): Promise<Book | null>;
+  create(data: NewBook): Promise<Book>;
+  updateCopies(id: string, copiesTotal: number): Promise<Book>;
+}
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 12;
+const MAX_LIMIT = 50;
+
+function parsePositiveInt(raw: unknown): number | null {
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
+  return Number(raw);
 }
 
 export function createBooksRouter(repo: BookRepo) {
@@ -11,14 +41,24 @@ export function createBooksRouter(repo: BookRepo) {
   router.get("/", async (req, res, next) => {
     try {
       const rawSearch = typeof req.query.q === "string" ? req.query.q : "";
-      const books = await repo.listBooks(rawSearch.trim());
-      res.json({
-        books: books.map((book) => ({
-          ...book,
-          // Loans arrive in a later slice; until then every copy is on the shelf.
-          availableCopies: book.copiesTotal,
-        })),
-      });
+      const search = rawSearch.trim();
+
+      // Legacy unpaged mode (guest catalog): no page/limit params at all.
+      if (req.query.page === undefined && req.query.limit === undefined) {
+        const books = await repo.listBooks(search);
+        res.json({ books });
+        return;
+      }
+
+      const page = req.query.page === undefined ? DEFAULT_PAGE : parsePositiveInt(req.query.page);
+      const limit = req.query.limit === undefined ? DEFAULT_LIMIT : parsePositiveInt(req.query.limit);
+      if (page === null || page < 1 || limit === null || limit < 1 || limit > MAX_LIMIT) {
+        res.status(400).json({ error: "Parameter halaman tidak valid." });
+        return;
+      }
+
+      const paged = await repo.listBooksPaged(search, page, limit);
+      res.json(paged);
     } catch (error) {
       next(error);
     }

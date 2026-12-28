@@ -1,0 +1,12 @@
+{
+  "buildCommand": "npm run build -w server",
+  "installCommand": "npm install",
+  "framework": null,
+  "outputDirectory": "public",
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index.mjs" }],
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 30
+    }
+  }
+}
