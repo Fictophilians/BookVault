@@ -11,6 +11,7 @@ const _genreSpine = <String, Color>{
   "Pengembangan Diri": BookVaultColors.spineSelf,
   "Fantasi": BookVaultColors.spineFantasy,
   "Misteri": BookVaultColors.spineMystery,
+  "Novel Klasik": BookVaultColors.spineNovel,
 };
 
 String _initials(String title) {
