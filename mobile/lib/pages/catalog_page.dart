@@ -961,14 +961,27 @@ class _CatalogTabState extends State<_CatalogTab> {
   }
 
   Widget _buildError() {
+    final hasFilters = _filter.hasActiveFilters;
     return StatePanel(
       icon: Icons.cloud_off_outlined,
       iconColor: BookVaultColors.danger,
       title: "Katalog tidak bisa dimuat",
       message: "Terjadi masalah saat mengambil data buku. Coba lagi sebentar.",
-      action: FilledButton(
-        onPressed: () => _load(_searchController.text, _paged ? _page : 1),
-        child: const Text("Coba lagi"),
+      action: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton(
+            onPressed: () => _load(_searchController.text, _paged ? _page : 1),
+            child: const Text("Coba lagi"),
+          ),
+          if (hasFilters)
+            OutlinedButton(
+              onPressed: _resetAllFilters,
+              child: const Text("Hapus filter"),
+            ),
+        ],
       ),
     );
   }
@@ -986,6 +999,18 @@ class _CatalogTabState extends State<_CatalogTab> {
         child: Text(hasFilters ? "Hapus filter" : "Lihat semua buku"),
       ),
     );
+  }
+
+  String? _activeSummaryText() {
+    final parts = <String>[];
+    final genre = _filter.normalizedGenre;
+    if (genre != null) parts.add("Genre: $genre");
+    if (_filter.availableOnly) parts.add("Tersedia saja");
+    if (_filter.sort != BookSort.titleAsc) {
+      parts.add("Urutan: ${_filter.sort.label}");
+    }
+    if (parts.isEmpty) return null;
+    return parts.join(" · ");
   }
 
   Widget _buildGrid(int crossAxisCount) {
@@ -1080,6 +1105,19 @@ class _CatalogTabState extends State<_CatalogTab> {
                                 ? "Halaman $_page dari $_totalPages · $_total judul"
                                 : "${_books.length} judul",
                           ),
+                          if (_activeSummaryText() case final summary?) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              summary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: BookVaultColors.muted,
+                                fontSize: 12.5,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           if (_loading)
                             _buildSkeleton(crossAxisCount)
