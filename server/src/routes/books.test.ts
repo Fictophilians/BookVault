@@ -318,3 +318,35 @@ describe("GET /api/books", () => {
     }
   });
 });
+
+describe("GET /api/books/genres", () => {
+  it("returns sorted distinct genres", async () => {
+    const res = await fetch(`${base}/api/books/genres`);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { genres: string[] };
+    assert.deepEqual(body.genres, ["Novel", "Novel Sejarah"]);
+  });
+
+  it("returns an empty list when the catalog has no books", async () => {
+    const emptyApp = express();
+    emptyApp.use(
+      "/api/books",
+      createBooksRouter({
+        ...fakeRepo,
+        async listGenres() {
+          return [];
+        },
+      }),
+    );
+    const emptyServer = emptyApp.listen(0);
+    try {
+      const emptyBase = `http://127.0.0.1:${(emptyServer.address() as { port: number }).port}`;
+      const res = await fetch(`${emptyBase}/api/books/genres`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { genres: string[] };
+      assert.deepEqual(body.genres, []);
+    } finally {
+      emptyServer.close();
+    }
+  });
+});
