@@ -974,14 +974,16 @@ class _CatalogTabState extends State<_CatalogTab> {
   }
 
   Widget _buildEmpty() {
+    final hasFilters = _filter.hasActiveFilters;
     return StatePanel(
       icon: Icons.search_off,
       title: "Tidak ada buku yang cocok",
-      message:
-          "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
+      message: hasFilters
+          ? "Tidak ada buku yang cocok dengan filter saat ini. Hapus filter untuk melihat semua koleksi."
+          : "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
       action: OutlinedButton(
-        onPressed: _resetSearch,
-        child: const Text("Lihat semua buku"),
+        onPressed: hasFilters ? _resetAllFilters : _resetSearch,
+        child: Text(hasFilters ? "Hapus filter" : "Lihat semua buku"),
       ),
     );
   }
@@ -1060,6 +1062,14 @@ class _CatalogTabState extends State<_CatalogTab> {
                                       onPressed: _resetSearch,
                                     ),
                             ),
+                          ),
+                          const SizedBox(height: 12),
+                          CatalogFilterBar(
+                            filter: _filter,
+                            genres: _genres,
+                            onOpenSheet: _openFilterSheet,
+                            onFilterChanged: _applyFilter,
+                            onReset: _resetAllFilters,
                           ),
                           const SizedBox(height: 20),
                           SectionLabel(
