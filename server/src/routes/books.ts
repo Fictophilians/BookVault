@@ -92,14 +92,30 @@ export function parseBookFilter(
 export function createBooksRouter(repo: BookRepo) {
   const router = Router();
 
+  router.get("/genres", async (_req, res, next) => {
+    try {
+      const genres = await repo.listGenres();
+      res.json({ genres });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get("/", async (req, res, next) => {
     try {
       const rawSearch = typeof req.query.q === "string" ? req.query.q : "";
       const search = rawSearch.trim();
 
+      const parsedFilter = parseBookFilter(req.query as Record<string, unknown>);
+      if ("error" in parsedFilter) {
+        res.status(400).json({ error: parsedFilter.error });
+        return;
+      }
+      const { filter } = parsedFilter;
+
       // Legacy unpaged mode (guest catalog): no page/limit params at all.
       if (req.query.page === undefined && req.query.limit === undefined) {
-        const books = await repo.listBooks(search);
+        const books = await repo.listBooks(search, filter);
         res.json({ books });
         return;
       }
@@ -111,7 +127,7 @@ export function createBooksRouter(repo: BookRepo) {
         return;
       }
 
-      const paged = await repo.listBooksPaged(search, page, limit);
+      const paged = await repo.listBooksPaged(search, page, limit, filter);
       res.json(paged);
     } catch (error) {
       next(error);
