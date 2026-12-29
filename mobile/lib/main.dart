@@ -31,6 +31,9 @@ class BookVaultApp extends StatefulWidget {
     this.avatarUploader,
     this.avatarDeleter,
     this.pagedBooksFetcher,
+    this.filteredBooksFetcher,
+    this.filteredPagedBooksFetcher,
+    this.genresFetcher,
     this.meFetcher,
   });
 
@@ -44,6 +47,9 @@ class BookVaultApp extends StatefulWidget {
   final Future<void> Function(String dataUrl)? avatarUploader;
   final Future<void> Function()? avatarDeleter;
   final PagedBooksFetcher? pagedBooksFetcher;
+  final FilteredBooksFetcher? filteredBooksFetcher;
+  final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
+  final GenresFetcher? genresFetcher;
   final Future<AppUser> Function(String token)? meFetcher;
 
   @override
@@ -420,6 +426,9 @@ class _BookVaultAppState extends State<BookVaultApp> {
       onBorrow: _borrowBook,
       loansFetcher: _fetchMyLoans,
       pagedFetcher: widget.pagedBooksFetcher,
+      filteredBooksFetcher: widget.filteredBooksFetcher,
+      filteredPagedBooksFetcher: widget.filteredPagedBooksFetcher,
+      genresFetcher: widget.genresFetcher,
       onReturnLoan: _returnLoan,
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,

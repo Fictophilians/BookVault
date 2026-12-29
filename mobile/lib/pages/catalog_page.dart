@@ -4,6 +4,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 
 import "../models/book.dart";
+import "../models/book_filter.dart";
 import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../services/avatar_service.dart";
@@ -71,6 +72,9 @@ class CatalogPage extends StatefulWidget {
     this.loansFetcher,
     this.onReturnLoan,
     this.pagedFetcher,
+    this.filteredBooksFetcher,
+    this.filteredPagedBooksFetcher,
+    this.genresFetcher,
     this.isAdmin = false,
     this.onOpenAdmin,
   });
@@ -90,6 +94,9 @@ class CatalogPage extends StatefulWidget {
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
   final PagedBooksFetcher? pagedFetcher;
+  final FilteredBooksFetcher? filteredBooksFetcher;
+  final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
+  final GenresFetcher? genresFetcher;
   final bool isAdmin;
   final VoidCallback? onOpenAdmin;
 
@@ -386,6 +393,55 @@ class _CatalogPageState extends State<CatalogPage> {
     );
   }
 
+  FilteredBooksFetcher _resolveBooksFetcher() {
+    if (widget.filteredBooksFetcher != null) {
+      return widget.filteredBooksFetcher!;
+    }
+    if (widget._fetcher != null) {
+      final legacy = widget._fetcher!;
+      return (search, filter) async =>
+          _applyFilterLocally(await legacy(search), filter);
+    }
+    final client = ApiClient();
+    return (search, filter) => client.fetchBooks(search, filter: filter);
+  }
+
+  FilteredPagedBooksFetcher _resolvePagedBooksFetcher() {
+    if (widget.filteredPagedBooksFetcher != null) {
+      return widget.filteredPagedBooksFetcher!;
+    }
+    if (widget.pagedFetcher != null) {
+      final legacy = widget.pagedFetcher!;
+      return (search, page, limit, filter) => legacy(search, page, limit);
+    }
+    final client = ApiClient();
+    return (search, page, limit, filter) =>
+        client.fetchBooksPaged(search, page, limit, filter: filter);
+  }
+
+  List<Book> _applyFilterLocally(List<Book> books, BookFilter filter) {
+    final genre = filter.normalizedGenre?.toLowerCase();
+    var result = books.where((book) {
+      if (genre != null && book.genre.toLowerCase() != genre) return false;
+      if (filter.availableOnly && !book.isAvailable) return false;
+      return true;
+    }).toList();
+    switch (filter.sort) {
+      case BookSort.titleDesc:
+        result.sort((a, b) => b.title.compareTo(a.title));
+      case BookSort.availableDesc:
+        result.sort(
+          (a, b) => b.availableCopies != a.availableCopies
+              ? b.availableCopies.compareTo(a.availableCopies)
+              : a.title.compareTo(b.title),
+        );
+      case BookSort.newest:
+      case BookSort.titleAsc:
+        result.sort((a, b) => a.title.compareTo(b.title));
+    }
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -406,9 +462,9 @@ class _CatalogPageState extends State<CatalogPage> {
             children: [
               _KeepAliveTab(
                 child: _CatalogTab(
-                  fetcher: widget._fetcher ?? ApiClient().fetchBooks,
-                  pagedFetcher:
-                      widget.pagedFetcher ?? ApiClient().fetchBooksPaged,
+                  fetcher: _resolveBooksFetcher(),
+                  pagedFetcher: _resolvePagedBooksFetcher(),
+                  genresFetcher: widget.genresFetcher ?? ApiClient().fetchGenres,
                   greetingName: _greetingName,
                   avatarPath: widget.avatarPath,
                   isLoggedIn: widget.isLoggedIn,
@@ -656,6 +712,7 @@ class _CatalogTab extends StatefulWidget {
   const _CatalogTab({
     required this.fetcher,
     required this.pagedFetcher,
+    required this.genresFetcher,
     required this.greetingName,
     this.avatarPath,
     required this.isLoggedIn,
@@ -668,8 +725,9 @@ class _CatalogTab extends StatefulWidget {
     this.onBorrowSuccess,
   });
 
-  final BooksFetcher fetcher;
-  final PagedBooksFetcher pagedFetcher;
+  final FilteredBooksFetcher fetcher;
+  final FilteredPagedBooksFetcher pagedFetcher;
+  final GenresFetcher genresFetcher;
   final String greetingName;
   final String? avatarPath;
   final bool isLoggedIn;
@@ -726,7 +784,12 @@ class _CatalogTabState extends State<_CatalogTab> {
     });
     try {
       if (_paged) {
-        final result = await widget.pagedFetcher(query, page, _pageLimit);
+        final result = await widget.pagedFetcher(
+          query,
+          page,
+          _pageLimit,
+          BookFilter.empty,
+        );
         if (!mounted || requestId != _requestId) return;
         setState(() {
           _books = result.books;
@@ -736,7 +799,7 @@ class _CatalogTabState extends State<_CatalogTab> {
           _loading = false;
         });
       } else {
-        final results = await widget.fetcher(query);
+        final results = await widget.fetcher(query, BookFilter.empty);
         if (!mounted || requestId != _requestId) return;
         setState(() {
           _books = results;
