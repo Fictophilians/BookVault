@@ -18,9 +18,22 @@ export interface PagedBooks {
   totalPages: number;
 }
 
+export type BookSort = "title_asc" | "title_desc" | "available_desc" | "newest";
+
+export interface BookFilter {
+  genre?: string;
+  availableOnly?: boolean;
+  sort?: BookSort;
+}
+
 export interface BookRepo {
-  listBooks(search: string): Promise<BookWithAvailability[]>;
-  listBooksPaged(search: string, page: number, limit: number): Promise<PagedBooks>;
+  listBooks(search: string, filter?: BookFilter): Promise<BookWithAvailability[]>;
+  listBooksPaged(
+    search: string,
+    page: number,
+    limit: number,
+    filter?: BookFilter,
+  ): Promise<PagedBooks>;
   findById(id: string): Promise<Book | null>;
   create(data: NewBook): Promise<Book>;
   updateCopies(id: string, copiesTotal: number): Promise<Book>;
