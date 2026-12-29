@@ -48,6 +48,11 @@ const fakeBooks: BookRepo = {
       totalPages: Math.ceil(all.length / limit),
     };
   },
+  async listGenres() {
+    return [...new Set(books.map((book) => book.genre))].sort((a, b) =>
+      a.localeCompare(b),
+    );
+  },
   async findById(id: string) {
     return books.find((book) => book.id === id) ?? null;
   },

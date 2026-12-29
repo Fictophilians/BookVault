@@ -34,6 +34,7 @@ export interface BookRepo {
     limit: number,
     filter?: BookFilter,
   ): Promise<PagedBooks>;
+  listGenres(): Promise<string[]>;
   findById(id: string): Promise<Book | null>;
   create(data: NewBook): Promise<Book>;
   updateCopies(id: string, copiesTotal: number): Promise<Book>;

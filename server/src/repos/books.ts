@@ -148,6 +148,15 @@ export const prismaBookRepo: BookRepo = {
     return enriched;
   },
 
+  async listGenres() {
+    const rows = await prisma.book.findMany({
+      select: { genre: true },
+      distinct: ["genre"],
+      orderBy: { genre: "asc" },
+    });
+    return rows.map((row) => row.genre);
+  },
+
   async findById(id: string) {
     return prisma.book.findUnique({ where: { id } });
   },
