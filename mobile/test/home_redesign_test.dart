@@ -141,7 +141,7 @@ void main() {
   testWidgets("guest Pinjam shows the guest prompt instead of borrowing", (
     tester,
   ) async {
-    await _pumpGuestHome(tester);
+    await _pumpGuestHome(tester, size: const Size(800, 1000));
 
     final pinjam = find.widgetWithText(FilledButton, "Pinjam").first;
     await tester.ensureVisible(pinjam);

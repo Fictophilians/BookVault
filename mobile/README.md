@@ -36,8 +36,10 @@ Nilai `API_BASE_URL` tidak memakai suffix `/api`.
   (tab bergeser, state dipertahankan; tamu menekan Pinjam/Pinjaman mendapat
   guest prompt sheet), Panel Admin.
 - `lib/widgets/` - `BookCard` (cover portrait 2:3), `AvatarCircle`,
-  `SectionLabel`, `VaultPageHeader`, `StatePanel`, `BrandMark`,
-  `AvailabilityBadge`.
+  `CatalogFilterBar`, `CatalogFilterSheet`, `SectionLabel`, `VaultPageHeader`,
+  `StatePanel`, `BrandMark`, `AvailabilityBadge`.
+- `lib/models/` - `Book`, `PagedBooks`, `BookFilter` (`BookSort`), `Loan`,
+  `AppUser`.
 - `lib/services/` - `ApiClient` (HTTP + JWT Bearer, termasuk sinkronisasi foto
   profil), `TokenStorage` (token, role, nama, email, path foto profil di secure
   storage; email hanya ditampilkan ter-masking di tab Profil), dan
