@@ -12,6 +12,8 @@ import "../theme.dart";
 import "../widgets/avatar_circle.dart";
 import "../widgets/book_card.dart";
 import "../widgets/brand_mark.dart";
+import "../widgets/catalog_filter_bar.dart";
+import "../widgets/catalog_filter_sheet.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 import "my_loans_page.dart";
@@ -749,6 +751,8 @@ class _CatalogTabState extends State<_CatalogTab> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   List<Book> _books = const [];
+  List<String> _genres = const [];
+  BookFilter _filter = BookFilter.empty;
   bool _loading = true;
   bool _hasError = false;
   Timer? _debounce;
@@ -765,7 +769,31 @@ class _CatalogTabState extends State<_CatalogTab> {
   @override
   void initState() {
     super.initState();
+    _loadGenres();
     _load("", 1);
+  }
+
+  Future<void> _loadGenres() async {
+    try {
+      final fetched = await widget.genresFetcher();
+      if (!mounted || fetched.isEmpty) return;
+      final merged = {..._genres, ...fetched}.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      setState(() => _genres = merged);
+    } catch (_) {
+      // Best effort: fall back to genres discovered from loaded books.
+    }
+  }
+
+  void _recordGenresFrom(List<Book> books) {
+    final next = {..._genres};
+    for (final book in books) {
+      final g = book.genre.trim();
+      if (g.isNotEmpty) next.add(g);
+    }
+    if (next.length == _genres.length) return;
+    _genres = next.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
 
   @override
@@ -776,7 +804,8 @@ class _CatalogTabState extends State<_CatalogTab> {
     super.dispose();
   }
 
-  Future<void> _load(String query, int page) async {
+  Future<void> _load(String query, int page, {BookFilter? filter}) async {
+    final activeFilter = filter ?? _filter;
     final requestId = ++_requestId;
     setState(() {
       _loading = true;
@@ -788,21 +817,23 @@ class _CatalogTabState extends State<_CatalogTab> {
           query,
           page,
           _pageLimit,
-          BookFilter.empty,
+          activeFilter,
         );
         if (!mounted || requestId != _requestId) return;
         setState(() {
           _books = result.books;
+          _recordGenresFrom(result.books);
           _page = result.page;
           _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
           _total = result.total;
           _loading = false;
         });
       } else {
-        final results = await widget.fetcher(query, BookFilter.empty);
+        final results = await widget.fetcher(query, activeFilter);
         if (!mounted || requestId != _requestId) return;
         setState(() {
           _books = results;
+          _recordGenresFrom(results);
           _loading = false;
         });
       }
@@ -814,6 +845,31 @@ class _CatalogTabState extends State<_CatalogTab> {
         _hasError = true;
       });
     }
+  }
+
+  void _applyFilter(BookFilter next) {
+    if (next == _filter) return;
+    setState(() => _filter = next);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    _load(_searchController.text, 1, filter: next);
+  }
+
+  void _resetAllFilters() {
+    _searchController.clear();
+    setState(() => _filter = BookFilter.empty);
+    _load("", 1, filter: BookFilter.empty);
+  }
+
+  Future<void> _openFilterSheet() async {
+    final updated = await CatalogFilterSheet.show(
+      context,
+      initialFilter: _filter,
+      genres: _genres,
+    );
+    if (updated == null || !mounted) return;
+    _applyFilter(updated);
   }
 
   void _onSearchChanged(String value) {
