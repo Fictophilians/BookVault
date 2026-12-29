@@ -422,6 +422,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   List<Book> _applyFilterLocally(List<Book> books, BookFilter filter) {
+    if (!filter.hasActiveFilters) return books;
     final genre = filter.normalizedGenre?.toLowerCase();
     var result = books.where((book) {
       if (genre != null && book.genre.toLowerCase() != genre) return false;
