@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import express from "express";
 import type { Book } from "@prisma/client";
-import { createBooksRouter, type BookRepo, type BookWithAvailability } from "./books.ts";
+import {
+  createBooksRouter,
+  type BookFilter,
+  type BookRepo,
+  type BookWithAvailability,
+} from "./books.ts";
 
 const sampleBooks: BookWithAvailability[] = [
   {
@@ -21,32 +26,66 @@ const sampleBooks: BookWithAvailability[] = [
     author: "Pramoedya Ananta Toer",
     genre: "Novel Sejarah",
     copiesTotal: 2,
-    availableCopies: 2,
-    createdAt: new Date("2026-12-01T00:00:00Z"),
-    updatedAt: new Date("2026-12-01T00:00:00Z"),
+    availableCopies: 0,
+    createdAt: new Date("2026-12-10T00:00:00Z"),
+    updatedAt: new Date("2026-12-10T00:00:00Z"),
   },
 ];
 
+function applyFilter(
+  books: BookWithAvailability[],
+  search: string,
+  filter?: BookFilter,
+) {
+  const needle = search.toLowerCase();
+  const genreNeedle = filter?.genre?.toLowerCase();
+  let result = books.filter((book) => {
+    const matchesSearch =
+      needle === "" ||
+      book.title.toLowerCase().includes(needle) ||
+      book.author.toLowerCase().includes(needle);
+    const matchesGenre =
+      !genreNeedle || book.genre.toLowerCase() === genreNeedle;
+    const matchesAvailable = !filter?.availableOnly || book.availableCopies > 0;
+    return matchesSearch && matchesGenre && matchesAvailable;
+  });
+  switch (filter?.sort) {
+    case "title_desc":
+      result = [...result].sort((a, b) => b.title.localeCompare(a.title));
+      break;
+    case "available_desc":
+      result = [...result].sort(
+        (a, b) =>
+          b.availableCopies - a.availableCopies || a.title.localeCompare(b.title),
+      );
+      break;
+    case "newest":
+      result = [...result].sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          a.title.localeCompare(b.title),
+      );
+      break;
+    case "title_asc":
+    default:
+      result = [...result].sort((a, b) => a.title.localeCompare(b.title));
+  }
+  return result;
+}
+
 let repoSearch = "";
 const fakeRepo: BookRepo = {
-  async listBooks(search: string) {
+  async listBooks(search: string, filter?: BookFilter) {
     repoSearch = search;
-    const needle = search.toLowerCase();
-    return sampleBooks.filter(
-      (book) =>
-        needle === "" ||
-        book.title.toLowerCase().includes(needle) ||
-        book.author.toLowerCase().includes(needle),
-    );
+    return applyFilter(sampleBooks, search, filter);
   },
-  async listBooksPaged(search: string, page: number, limit: number) {
-    const needle = search.toLowerCase();
-    const filtered = sampleBooks.filter(
-      (book) =>
-        needle === "" ||
-        book.title.toLowerCase().includes(needle) ||
-        book.author.toLowerCase().includes(needle),
-    );
+  async listBooksPaged(
+    search: string,
+    page: number,
+    limit: number,
+    filter?: BookFilter,
+  ) {
+    const filtered = applyFilter(sampleBooks, search, filter);
     const start = (page - 1) * limit;
     return {
       books: filtered.slice(start, start + limit),
@@ -110,7 +149,8 @@ describe("GET /api/books", () => {
     assert.equal(res.status, 200);
     const body = (await res.json()) as { books: Array<Book & { availableCopies: number }> };
     assert.equal(body.books.length, 2);
-    assert.equal(body.books[0]?.availableCopies, 3);
+    assert.equal(body.books[0]?.availableCopies, 0);
+    assert.equal(body.books[1]?.availableCopies, 3);
     assert.equal(repoSearch, "");
   });
 
@@ -146,7 +186,7 @@ describe("GET /api/books", () => {
     };
     assert.deepEqual(
       body1.books.map((b) => b.title),
-      ["Laskar Pelangi"],
+      ["Bumi Manusia"],
     );
     assert.equal(body1.page, 1);
     assert.equal(body1.limit, 1);
@@ -157,7 +197,7 @@ describe("GET /api/books", () => {
     const body2 = (await page2.json()) as { books: Book[] };
     assert.deepEqual(
       body2.books.map((b) => b.title),
-      ["Bumi Manusia"],
+      ["Laskar Pelangi"],
     );
   });
 
@@ -194,5 +234,87 @@ describe("GET /api/books", () => {
     assert.equal(body.books.length, 0);
     assert.equal(body.total, 2);
     assert.equal(body.totalPages, 1);
+  });
+
+  it("filters by genre case-insensitively", async () => {
+    const res = await fetch(`${base}/api/books?genre=novel%20sejarah`);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { books: Book[] };
+    assert.deepEqual(
+      body.books.map((b) => b.title),
+      ["Bumi Manusia"],
+    );
+  });
+
+  it("filters available books before pagination totals", async () => {
+    const res = await fetch(`${base}/api/books?available=true&page=1&limit=12`);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      books: Book[];
+      total: number;
+      totalPages: number;
+    };
+    assert.equal(body.total, 1);
+    assert.equal(body.totalPages, 1);
+    assert.deepEqual(
+      body.books.map((b) => b.title),
+      ["Laskar Pelangi"],
+    );
+  });
+
+  it("sorts by title_asc, title_desc, available_desc, and newest", async () => {
+    const asc = (await (await fetch(`${base}/api/books?sort=title_asc`)).json()) as {
+      books: Book[];
+    };
+    assert.deepEqual(
+      asc.books.map((b) => b.title),
+      ["Bumi Manusia", "Laskar Pelangi"],
+    );
+
+    const desc = (await (await fetch(`${base}/api/books?sort=title_desc`)).json()) as {
+      books: Book[];
+    };
+    assert.deepEqual(
+      desc.books.map((b) => b.title),
+      ["Laskar Pelangi", "Bumi Manusia"],
+    );
+
+    const avail = (await (await fetch(`${base}/api/books?sort=available_desc`)).json()) as {
+      books: Book[];
+    };
+    assert.deepEqual(
+      avail.books.map((b) => b.title),
+      ["Laskar Pelangi", "Bumi Manusia"],
+    );
+
+    const newest = (await (await fetch(`${base}/api/books?sort=newest`)).json()) as {
+      books: Book[];
+    };
+    assert.deepEqual(
+      newest.books.map((b) => b.title),
+      ["Bumi Manusia", "Laskar Pelangi"],
+    );
+  });
+
+  it("combines search, genre, availability, sort, and paging", async () => {
+    const res = await fetch(
+      `${base}/api/books?q=hirata&genre=Novel&available=true&sort=available_desc&page=1&limit=12`,
+    );
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { books: Book[]; total: number };
+    assert.equal(body.total, 1);
+    assert.deepEqual(
+      body.books.map((b) => b.title),
+      ["Laskar Pelangi"],
+    );
+  });
+
+  it("rejects invalid filter and sort params with 400", async () => {
+    for (const query of ["available=yes", "sort=random", "genre=a&genre=b"]) {
+      const res = await fetch(`${base}/api/books?${query}`);
+      assert.equal(res.status, 400, query);
+      const body = (await res.json()) as { error?: string };
+      assert.ok(body.error);
+    }
   });
 });
