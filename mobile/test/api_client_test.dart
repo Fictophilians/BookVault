@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:bookvault/models/book_filter.dart";
 import "package:bookvault/services/api_client.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:http/http.dart" as http;
@@ -101,6 +102,71 @@ void main() {
         isA<ApiException>()
             .having((e) => e.statusCode, "statusCode", 413)
             .having((e) => e.message, "message", contains("300KB")),
+      ),
+    );
+  });
+
+  test("serializes BookFilter params on fetchBooks and fetchBooksPaged", () async {
+    final seenUris = <Uri>[];
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        seenUris.add(request.url);
+        return http.Response(
+          '{"books":[],"page":2,"limit":12,"total":0,"totalPages":0}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    const filter = BookFilter(
+      genre: "Novel Sejarah",
+      availableOnly: true,
+      sort: BookSort.newest,
+    );
+    await client.fetchBooks(" bumi ", filter: filter);
+    await client.fetchBooksPaged("bumi", 2, 12, filter: filter);
+    await client.fetchBooks("", filter: BookFilter.empty);
+
+    expect(seenUris[0].queryParameters, {
+      "q": "bumi",
+      "genre": "Novel Sejarah",
+      "available": "true",
+      "sort": "newest",
+    });
+    expect(seenUris[1].queryParameters, {
+      "page": "2",
+      "limit": "12",
+      "q": "bumi",
+      "genre": "Novel Sejarah",
+      "available": "true",
+      "sort": "newest",
+    });
+    expect(seenUris[2].queryParameters, isEmpty);
+  });
+
+  test("fetchGenres returns trimmed non-empty genre list and handles errors", () async {
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient(
+        (_) async => http.Response(
+          '{"genres":["Fantasi"," Novel ",""]}',
+          200,
+          headers: {"content-type": "application/json"},
+        ),
+      ),
+    );
+    expect(await client.fetchGenres(), ["Fantasi", "Novel"]);
+
+    final failingClient = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((_) async => http.Response("{}", 500)),
+    );
+    await expectLater(
+      failingClient.fetchGenres(),
+      throwsA(
+        isA<ApiException>().having((e) => e.statusCode, "statusCode", 500),
       ),
     );
   });
