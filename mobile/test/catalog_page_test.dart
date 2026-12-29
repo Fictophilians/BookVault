@@ -41,7 +41,7 @@ void main() {
     expect(find.text("Laskar Pelangi"), findsOneWidget);
     expect(find.text("01"), findsOneWidget);
     expect(find.text("02"), findsOneWidget);
-    expect(find.textContaining("Tersedia"), findsOneWidget);
+    expect(find.text("Tersedia · 2"), findsOneWidget);
     expect(find.textContaining("Habis"), findsOneWidget);
     for (final label in ["Beranda", "Pinjaman", "Akun"]) {
       expect(find.text(label), findsOneWidget);

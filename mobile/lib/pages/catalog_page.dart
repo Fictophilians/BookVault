@@ -4,6 +4,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 
 import "../models/book.dart";
+import "../models/book_filter.dart";
 import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../services/avatar_service.dart";
@@ -11,6 +12,8 @@ import "../theme.dart";
 import "../widgets/avatar_circle.dart";
 import "../widgets/book_card.dart";
 import "../widgets/brand_mark.dart";
+import "../widgets/catalog_filter_bar.dart";
+import "../widgets/catalog_filter_sheet.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 import "my_loans_page.dart";
@@ -71,6 +74,9 @@ class CatalogPage extends StatefulWidget {
     this.loansFetcher,
     this.onReturnLoan,
     this.pagedFetcher,
+    this.filteredBooksFetcher,
+    this.filteredPagedBooksFetcher,
+    this.genresFetcher,
     this.isAdmin = false,
     this.onOpenAdmin,
   });
@@ -90,6 +96,9 @@ class CatalogPage extends StatefulWidget {
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
   final PagedBooksFetcher? pagedFetcher;
+  final FilteredBooksFetcher? filteredBooksFetcher;
+  final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
+  final GenresFetcher? genresFetcher;
   final bool isAdmin;
   final VoidCallback? onOpenAdmin;
 
@@ -386,6 +395,56 @@ class _CatalogPageState extends State<CatalogPage> {
     );
   }
 
+  FilteredBooksFetcher _resolveBooksFetcher() {
+    if (widget.filteredBooksFetcher != null) {
+      return widget.filteredBooksFetcher!;
+    }
+    if (widget._fetcher != null) {
+      final legacy = widget._fetcher!;
+      return (search, filter) async =>
+          _applyFilterLocally(await legacy(search), filter);
+    }
+    final client = ApiClient();
+    return (search, filter) => client.fetchBooks(search, filter: filter);
+  }
+
+  FilteredPagedBooksFetcher _resolvePagedBooksFetcher() {
+    if (widget.filteredPagedBooksFetcher != null) {
+      return widget.filteredPagedBooksFetcher!;
+    }
+    if (widget.pagedFetcher != null) {
+      final legacy = widget.pagedFetcher!;
+      return (search, page, limit, filter) => legacy(search, page, limit);
+    }
+    final client = ApiClient();
+    return (search, page, limit, filter) =>
+        client.fetchBooksPaged(search, page, limit, filter: filter);
+  }
+
+  List<Book> _applyFilterLocally(List<Book> books, BookFilter filter) {
+    if (!filter.hasActiveFilters) return books;
+    final genre = filter.normalizedGenre?.toLowerCase();
+    var result = books.where((book) {
+      if (genre != null && book.genre.toLowerCase() != genre) return false;
+      if (filter.availableOnly && !book.isAvailable) return false;
+      return true;
+    }).toList();
+    switch (filter.sort) {
+      case BookSort.titleDesc:
+        result.sort((a, b) => b.title.compareTo(a.title));
+      case BookSort.availableDesc:
+        result.sort(
+          (a, b) => b.availableCopies != a.availableCopies
+              ? b.availableCopies.compareTo(a.availableCopies)
+              : a.title.compareTo(b.title),
+        );
+      case BookSort.newest:
+      case BookSort.titleAsc:
+        result.sort((a, b) => a.title.compareTo(b.title));
+    }
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -406,9 +465,9 @@ class _CatalogPageState extends State<CatalogPage> {
             children: [
               _KeepAliveTab(
                 child: _CatalogTab(
-                  fetcher: widget._fetcher ?? ApiClient().fetchBooks,
-                  pagedFetcher:
-                      widget.pagedFetcher ?? ApiClient().fetchBooksPaged,
+                  fetcher: _resolveBooksFetcher(),
+                  pagedFetcher: _resolvePagedBooksFetcher(),
+                  genresFetcher: widget.genresFetcher ?? ApiClient().fetchGenres,
                   greetingName: _greetingName,
                   avatarPath: widget.avatarPath,
                   isLoggedIn: widget.isLoggedIn,
@@ -656,6 +715,7 @@ class _CatalogTab extends StatefulWidget {
   const _CatalogTab({
     required this.fetcher,
     required this.pagedFetcher,
+    required this.genresFetcher,
     required this.greetingName,
     this.avatarPath,
     required this.isLoggedIn,
@@ -668,8 +728,9 @@ class _CatalogTab extends StatefulWidget {
     this.onBorrowSuccess,
   });
 
-  final BooksFetcher fetcher;
-  final PagedBooksFetcher pagedFetcher;
+  final FilteredBooksFetcher fetcher;
+  final FilteredPagedBooksFetcher pagedFetcher;
+  final GenresFetcher genresFetcher;
   final String greetingName;
   final String? avatarPath;
   final bool isLoggedIn;
@@ -691,6 +752,8 @@ class _CatalogTabState extends State<_CatalogTab> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   List<Book> _books = const [];
+  List<String> _genres = const [];
+  BookFilter _filter = BookFilter.empty;
   bool _loading = true;
   bool _hasError = false;
   Timer? _debounce;
@@ -707,7 +770,31 @@ class _CatalogTabState extends State<_CatalogTab> {
   @override
   void initState() {
     super.initState();
+    _loadGenres();
     _load("", 1);
+  }
+
+  Future<void> _loadGenres() async {
+    try {
+      final fetched = await widget.genresFetcher();
+      if (!mounted || fetched.isEmpty) return;
+      final merged = {..._genres, ...fetched}.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      setState(() => _genres = merged);
+    } catch (_) {
+      // Best effort: fall back to genres discovered from loaded books.
+    }
+  }
+
+  void _recordGenresFrom(List<Book> books) {
+    final next = {..._genres};
+    for (final book in books) {
+      final g = book.genre.trim();
+      if (g.isNotEmpty) next.add(g);
+    }
+    if (next.length == _genres.length) return;
+    _genres = next.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
 
   @override
@@ -718,7 +805,8 @@ class _CatalogTabState extends State<_CatalogTab> {
     super.dispose();
   }
 
-  Future<void> _load(String query, int page) async {
+  Future<void> _load(String query, int page, {BookFilter? filter}) async {
+    final activeFilter = filter ?? _filter;
     final requestId = ++_requestId;
     setState(() {
       _loading = true;
@@ -726,20 +814,27 @@ class _CatalogTabState extends State<_CatalogTab> {
     });
     try {
       if (_paged) {
-        final result = await widget.pagedFetcher(query, page, _pageLimit);
+        final result = await widget.pagedFetcher(
+          query,
+          page,
+          _pageLimit,
+          activeFilter,
+        );
         if (!mounted || requestId != _requestId) return;
         setState(() {
           _books = result.books;
+          _recordGenresFrom(result.books);
           _page = result.page;
           _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
           _total = result.total;
           _loading = false;
         });
       } else {
-        final results = await widget.fetcher(query);
+        final results = await widget.fetcher(query, activeFilter);
         if (!mounted || requestId != _requestId) return;
         setState(() {
           _books = results;
+          _recordGenresFrom(results);
           _loading = false;
         });
       }
@@ -751,6 +846,31 @@ class _CatalogTabState extends State<_CatalogTab> {
         _hasError = true;
       });
     }
+  }
+
+  void _applyFilter(BookFilter next) {
+    if (next == _filter) return;
+    setState(() => _filter = next);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    _load(_searchController.text, 1, filter: next);
+  }
+
+  void _resetAllFilters() {
+    _searchController.clear();
+    setState(() => _filter = BookFilter.empty);
+    _load("", 1, filter: BookFilter.empty);
+  }
+
+  Future<void> _openFilterSheet() async {
+    final updated = await CatalogFilterSheet.show(
+      context,
+      initialFilter: _filter,
+      genres: _genres,
+    );
+    if (updated == null || !mounted) return;
+    _applyFilter(updated);
   }
 
   void _onSearchChanged(String value) {
@@ -842,29 +962,56 @@ class _CatalogTabState extends State<_CatalogTab> {
   }
 
   Widget _buildError() {
+    final hasFilters = _filter.hasActiveFilters;
     return StatePanel(
       icon: Icons.cloud_off_outlined,
       iconColor: BookVaultColors.danger,
       title: "Katalog tidak bisa dimuat",
       message: "Terjadi masalah saat mengambil data buku. Coba lagi sebentar.",
-      action: FilledButton(
-        onPressed: () => _load(_searchController.text, _paged ? _page : 1),
-        child: const Text("Coba lagi"),
+      action: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton(
+            onPressed: () => _load(_searchController.text, _paged ? _page : 1),
+            child: const Text("Coba lagi"),
+          ),
+          if (hasFilters)
+            OutlinedButton(
+              onPressed: _resetAllFilters,
+              child: const Text("Hapus filter"),
+            ),
+        ],
       ),
     );
   }
 
   Widget _buildEmpty() {
+    final hasFilters = _filter.hasActiveFilters;
     return StatePanel(
       icon: Icons.search_off,
       title: "Tidak ada buku yang cocok",
-      message:
-          "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
+      message: hasFilters
+          ? "Tidak ada buku yang cocok dengan filter saat ini. Hapus filter untuk melihat semua koleksi."
+          : "Coba kata kunci lain, atau hapus pencarian untuk melihat semua koleksi.",
       action: OutlinedButton(
-        onPressed: _resetSearch,
-        child: const Text("Lihat semua buku"),
+        onPressed: hasFilters ? _resetAllFilters : _resetSearch,
+        child: Text(hasFilters ? "Hapus filter" : "Lihat semua buku"),
       ),
     );
+  }
+
+  String? _activeSummaryText() {
+    final parts = <String>[];
+    final genre = _filter.normalizedGenre;
+    if (genre != null) parts.add("Genre: $genre");
+    if (_filter.availableOnly) parts.add("Tersedia saja");
+    if (_filter.sort != BookSort.titleAsc) {
+      parts.add("Urutan: ${_filter.sort.label}");
+    }
+    if (parts.isEmpty) return null;
+    return parts.join(" · ");
   }
 
   Widget _buildGrid(int crossAxisCount) {
@@ -942,6 +1089,14 @@ class _CatalogTabState extends State<_CatalogTab> {
                                     ),
                             ),
                           ),
+                          const SizedBox(height: 12),
+                          CatalogFilterBar(
+                            filter: _filter,
+                            genres: _genres,
+                            onOpenSheet: _openFilterSheet,
+                            onFilterChanged: _applyFilter,
+                            onReset: _resetAllFilters,
+                          ),
                           const SizedBox(height: 20),
                           SectionLabel(
                             label: "Katalog Buku",
@@ -951,6 +1106,19 @@ class _CatalogTabState extends State<_CatalogTab> {
                                 ? "Halaman $_page dari $_totalPages · $_total judul"
                                 : "${_books.length} judul",
                           ),
+                          if (_activeSummaryText() case final summary?) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              summary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: BookVaultColors.muted,
+                                fontSize: 12.5,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           if (_loading)
                             _buildSkeleton(crossAxisCount)

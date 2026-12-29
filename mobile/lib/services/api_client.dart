@@ -7,11 +7,22 @@ import "package:http/http.dart" as http;
 import "../config/api_config.dart";
 import "../models/app_user.dart";
 import "../models/book.dart";
+import "../models/book_filter.dart";
 import "../models/loan.dart";
 
 typedef BooksFetcher = Future<List<Book>> Function(String search);
 typedef PagedBooksFetcher =
     Future<PagedBooks> Function(String search, int page, int limit);
+typedef FilteredBooksFetcher =
+    Future<List<Book>> Function(String search, BookFilter filter);
+typedef FilteredPagedBooksFetcher =
+    Future<PagedBooks> Function(
+      String search,
+      int page,
+      int limit,
+      BookFilter filter,
+    );
+typedef GenresFetcher = Future<List<String>> Function();
 
 class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
@@ -307,11 +318,15 @@ class ApiClient {
     return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
   }
 
-  Future<List<Book>> fetchBooks(String search) async {
+  Future<List<Book>> fetchBooks(String search, {BookFilter? filter}) async {
     final trimmed = search.trim();
+    final query = <String, String>{
+      if (trimmed.isNotEmpty) "q": trimmed,
+      ...?filter?.toQueryParameters(),
+    };
     final uri = Uri.parse(
       "$_baseUrl/api/books",
-    ).replace(queryParameters: trimmed.isEmpty ? null : {"q": trimmed});
+    ).replace(queryParameters: query.isEmpty ? null : query);
     final response = await _get(uri);
     if (response.statusCode != 200) {
       throw ApiException(
@@ -326,12 +341,18 @@ class ApiClient {
         .toList();
   }
 
-  Future<PagedBooks> fetchBooksPaged(String search, int page, int limit) async {
+  Future<PagedBooks> fetchBooksPaged(
+    String search,
+    int page,
+    int limit, {
+    BookFilter? filter,
+  }) async {
     final trimmed = search.trim();
     final query = <String, String>{
       "page": "$page",
       "limit": "$limit",
       if (trimmed.isNotEmpty) "q": trimmed,
+      ...?filter?.toQueryParameters(),
     };
     final uri = Uri.parse(
       "$_baseUrl/api/books",
@@ -344,6 +365,23 @@ class ApiClient {
       );
     }
     return PagedBooks.fromJson(_decodeJson(response));
+  }
+
+  Future<List<String>> fetchGenres() async {
+    final uri = Uri.parse("$_baseUrl/api/books/genres");
+    final response = await _get(uri);
+    if (response.statusCode != 200) {
+      throw ApiException(
+        "GET /api/books/genres failed: ${response.statusCode}",
+        statusCode: response.statusCode,
+      );
+    }
+    final decoded = _decodeJson(response);
+    final rawGenres = decoded["genres"] as List<dynamic>? ?? const [];
+    return rawGenres
+        .map((item) => item.toString().trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
   }
 }
 
