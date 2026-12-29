@@ -43,9 +43,49 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
 
+const VALID_SORTS = new Set<BookSort>([
+  "title_asc",
+  "title_desc",
+  "available_desc",
+  "newest",
+]);
+
 function parsePositiveInt(raw: unknown): number | null {
   if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
   return Number(raw);
+}
+
+export function parseBookFilter(
+  query: Record<string, unknown>,
+): { filter: BookFilter } | { error: string } {
+  const filter: BookFilter = {};
+
+  if (query.genre !== undefined) {
+    if (typeof query.genre !== "string") {
+      return { error: "Parameter genre tidak valid." };
+    }
+    const genre = query.genre.trim();
+    if (genre.length > 0) filter.genre = genre;
+  }
+
+  if (query.available !== undefined) {
+    if (query.available === "true") {
+      filter.availableOnly = true;
+    } else if (query.available === "false") {
+      filter.availableOnly = false;
+    } else {
+      return { error: "Parameter filter ketersediaan tidak valid." };
+    }
+  }
+
+  if (query.sort !== undefined) {
+    if (typeof query.sort !== "string" || !VALID_SORTS.has(query.sort as BookSort)) {
+      return { error: "Parameter urutan tidak valid." };
+    }
+    filter.sort = query.sort as BookSort;
+  }
+
+  return { filter };
 }
 
 export function createBooksRouter(repo: BookRepo) {
