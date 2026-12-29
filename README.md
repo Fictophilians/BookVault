@@ -18,7 +18,10 @@ email ter-masking (`ad***@domain`) dan foto profil tersinkronisasi ke backend
 Tamu yang menekan Pinjam/Pinjaman mendapat prompt masuk berupa bottom sheet
 tanpa meninggalkan katalog. Katalog tamu menampilkan semua buku sekaligus,
 sedangkan anggota login menelusuri katalog per halaman (12 buku, kontrol
-nomor halaman `‹ 1 2 3 ›`) lewat `GET /api/books?page=&limit=`.
+nomor halaman `‹ 1 2 3 ›`) lewat `GET /api/books?page=&limit=`. Katalog juga
+mendukung filter genre, ketersediaan (`available=true`), dan urutan
+(`sort=title_asc|title_desc|available_desc|newest`), dengan daftar genre
+dinamis dari `GET /api/books/genres`.
 
 ## Backend
 
