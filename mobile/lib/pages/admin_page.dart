@@ -13,12 +13,14 @@ class AdminPage extends StatelessWidget {
     super.key,
     required this.booksFetcher,
     required this.createBook,
+    this.updateBookCopies,
     required this.loansFetcher,
     required this.onForceReturn,
   });
 
   final BooksFetcher booksFetcher;
   final CreateBookFn createBook;
+  final UpdateBookCopiesFn? updateBookCopies;
   final AdminLoansFetcher loansFetcher;
   final AdminLoanReturner onForceReturn;
 
@@ -61,7 +63,11 @@ class AdminPage extends StatelessWidget {
               Expanded(
                 child: TabBarView(
                   children: [
-                    AdminBooksPage(fetcher: booksFetcher, onCreate: createBook),
+                    AdminBooksPage(
+                      fetcher: booksFetcher,
+                      onCreate: createBook,
+                      onUpdateCopies: updateBookCopies,
+                    ),
                     AdminLoansPage(
                       fetcher: loansFetcher,
                       onForceReturn: onForceReturn,

@@ -3,25 +3,7 @@ import "package:flutter/material.dart";
 import "../models/book.dart";
 import "../theme.dart";
 import "availability_badge.dart";
-
-const _genreSpine = <String, Color>{
-  "Novel": BookVaultColors.spineNovel,
-  "Novel Sejarah": BookVaultColors.spineHistory,
-  "Sejarah": BookVaultColors.spineHistory,
-  "Pengembangan Diri": BookVaultColors.spineSelf,
-  "Fantasi": BookVaultColors.spineFantasy,
-  "Misteri": BookVaultColors.spineMystery,
-  "Novel Klasik": BookVaultColors.spineNovel,
-};
-
-String _initials(String title) {
-  return title
-      .split(RegExp(r"\s+"))
-      .where((word) => word.isNotEmpty)
-      .take(2)
-      .map((word) => word[0].toUpperCase())
-      .join();
-}
+import "book_cover.dart";
 
 /// Numbered editorial catalog card: index + availability on top, typographic
 /// cover block, genre, title, author, and a full-width borrow action.
@@ -30,6 +12,7 @@ class BookCard extends StatelessWidget {
     super.key,
     required this.book,
     this.index,
+    this.onTap,
     this.onBorrowTap,
     this.fillHeight = false,
   });
@@ -38,6 +21,9 @@ class BookCard extends StatelessWidget {
 
   /// Zero-based position in the catalog; rendered as a two-digit `01` label.
   final int? index;
+
+  /// Optional tap handler for the card body (e.g. opening `BookDetailSheet`).
+  final VoidCallback? onTap;
   final VoidCallback? onBorrowTap;
 
   /// Stretch to a bounded parent (grid cell) and pin the action to the bottom.
@@ -56,15 +42,9 @@ class BookCard extends StatelessWidget {
       ),
       child: const Text("Pinjam"),
     );
-    final spineColor = _genreSpine[book.genre] ?? BookVaultColors.spineGold;
 
-    return Container(
+    final cardContent = Padding(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: BookVaultColors.surface,
-        border: Border.all(color: BookVaultColors.border),
-        borderRadius: BorderRadius.circular(BookVaultRadii.card),
-      ),
       child: Column(
         mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,42 +76,11 @@ class BookCard extends StatelessWidget {
           const SizedBox(height: 10),
           // Portrait cover like a real book (2:3), centered on the card.
           Center(
-            child: Container(
+            child: BookCover(
               key: const ValueKey("book-cover"),
+              title: book.title,
+              genre: book.genre,
               width: 88,
-              height: 132,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: spineColor,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: 8,
-                    child: ColoredBox(
-                      color: Colors.white.withValues(alpha: 0.16),
-                    ),
-                  ),
-                  Center(
-                    child: ExcludeSemantics(
-                      child: Text(
-                        _initials(book.title),
-                        style: bookVaultSerif(
-                          fontSize: 30,
-                          color: BookVaultColors.surface,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -181,6 +130,27 @@ class BookCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+
+    final card = Material(
+      color: BookVaultColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BookVaultRadii.card),
+        side: const BorderSide(color: BookVaultColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? cardContent
+          : InkWell(
+              onTap: onTap,
+              child: cardContent,
+            ),
+    );
+    if (onTap == null) return card;
+    return Semantics(
+      button: true,
+      label: "Lihat detail ${book.title}",
+      child: card,
     );
   }
 }

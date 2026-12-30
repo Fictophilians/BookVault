@@ -2,8 +2,10 @@
 
 Klien mobile BookVault untuk perpustakaan umum: katalog yang bisa dicari
 tamu maupun pengguna login, peminjaman 7 hari dengan maksimal 3 pinjaman aktif
-dan denda Rp1.000 per hari telat, serta panel admin untuk katalog dan pinjaman
-bermasalah. Pengguna login dapat mengganti atau menghapus foto profil dari tab
+dan denda Rp1.000 per hari telat, serta panel admin untuk katalog (termasuk
+tambah buku dan ubah jumlah stok salinan via `PATCH /api/admin/books/:id`) dan
+pinjaman bermasalah. Mengetuk kartu buku membuka bottom sheet detail buku sebelum
+meminjam. Pengguna login dapat mengganti atau menghapus foto profil dari tab
 Akun; foto disinkronkan ke backend (`PUT/DELETE /api/auth/avatar`), dicache
 lokal di perangkat, dipulihkan saat login, dan dihapus server-first. Keluar
 selalu lewat dialog konfirmasi.
@@ -35,7 +37,9 @@ Nilai `API_BASE_URL` tidak memakai suffix `/api`.
 - `lib/pages/` - Welcome, Login/Register, shell tab Beranda/Pinjaman/Akun
   (tab bergeser, state dipertahankan; tamu menekan Pinjam/Pinjaman mendapat
   guest prompt sheet), Panel Admin.
-- `lib/widgets/` - `BookCard` (cover portrait 2:3), `AvatarCircle`,
+- `lib/widgets/` - `BookCard` (cover portrait 2:3), `BookCover`,
+  `BookDetailSheet`, `EditBookCopiesDialog`, `CatalogPager`,
+  `AvatarActionSheet`, `GuestPromptSheet`, `HomeHeader`, `AvatarCircle`,
   `CatalogFilterBar`, `CatalogFilterSheet`, `SectionLabel`, `VaultPageHeader`,
   `StatePanel`, `BrandMark`, `AvailabilityBadge`.
 - `lib/models/` - `Book`, `PagedBooks`, `BookFilter` (`BookSort`), `Loan`,

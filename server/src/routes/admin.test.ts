@@ -87,6 +87,11 @@ const fakeBooks: BookRepo = {
     return booksState.find((book) => book.id === id) ?? null;
   },
   async create(data) {
+    if (booksState.some((book) => book.title === data.title)) {
+      const err = new Error("Unique constraint failed") as Error & { code: string };
+      err.code = "P2002";
+      throw err;
+    }
     loanCounter += 1;
     const now = new Date(T0);
     const book: Book = {
@@ -289,6 +294,41 @@ describe("admin books", () => {
       body: JSON.stringify({ copiesTotal: 5 }),
     });
     assert.equal(res.status, 404);
+  });
+
+  it("returns 409 when creating a book with a duplicate title", async () => {
+    const res = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({
+        title: "Book book-1",
+        author: "Author",
+        genre: "Novel",
+        copiesTotal: 2,
+      }),
+    });
+    assert.equal(res.status, 409);
+    const body = (await res.json()) as { error?: string };
+    assert.equal(body.error, "Judul buku sudah ada.");
+  });
+
+  it("allows setting copiesTotal to 0 with no active loans and rejects negative values", async () => {
+    const neg = await fetch(`${base}/api/admin/books/book-2`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: -1 }),
+    });
+    assert.equal(neg.status, 400);
+
+    const zero = await fetch(`${base}/api/admin/books/book-2`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ copiesTotal: 0 }),
+    });
+    assert.equal(zero.status, 200);
+    const body = (await zero.json()) as { book: { copiesTotal: number; availableCopies: number } };
+    assert.equal(body.book.copiesTotal, 0);
+    assert.equal(body.book.availableCopies, 0);
   });
 });
 
