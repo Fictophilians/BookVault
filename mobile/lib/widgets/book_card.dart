@@ -12,6 +12,7 @@ class BookCard extends StatelessWidget {
     super.key,
     required this.book,
     this.index,
+    this.onTap,
     this.onBorrowTap,
     this.fillHeight = false,
   });
@@ -20,6 +21,9 @@ class BookCard extends StatelessWidget {
 
   /// Zero-based position in the catalog; rendered as a two-digit `01` label.
   final int? index;
+
+  /// Optional tap handler for the card body (e.g. opening `BookDetailSheet`).
+  final VoidCallback? onTap;
   final VoidCallback? onBorrowTap;
 
   /// Stretch to a bounded parent (grid cell) and pin the action to the bottom.
@@ -39,13 +43,8 @@ class BookCard extends StatelessWidget {
       child: const Text("Pinjam"),
     );
 
-    return Container(
+    final cardContent = Padding(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: BookVaultColors.surface,
-        border: Border.all(color: BookVaultColors.border),
-        borderRadius: BorderRadius.circular(BookVaultRadii.card),
-      ),
       child: Column(
         mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,6 +130,27 @@ class BookCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+
+    final card = Material(
+      color: BookVaultColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BookVaultRadii.card),
+        side: const BorderSide(color: BookVaultColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? cardContent
+          : InkWell(
+              onTap: onTap,
+              child: cardContent,
+            ),
+    );
+    if (onTap == null) return card;
+    return Semantics(
+      button: true,
+      label: "Lihat detail ${book.title}",
+      child: card,
     );
   }
 }
