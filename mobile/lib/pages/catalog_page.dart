@@ -17,6 +17,7 @@ import "../widgets/brand_mark.dart";
 import "../widgets/catalog_filter_bar.dart";
 import "../widgets/catalog_filter_sheet.dart";
 import "../widgets/catalog_pager.dart";
+import "../widgets/guest_prompt_sheet.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 import "my_loans_page.dart";
@@ -207,15 +208,11 @@ class _CatalogPageState extends State<CatalogPage> {
             "Masuk untuk melihat pinjaman aktif, tenggat, dan riwayat bacaanmu.",
       ),
     };
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => _GuestPromptSheet(
-        title: prompt.title,
-        message: prompt.message,
-        onLoginTap: widget.onLoginTap,
-      ),
+    GuestPromptSheet.show(
+      context,
+      title: prompt.title,
+      message: prompt.message,
+      onLoginTap: widget.onLoginTap,
     );
   }
 
@@ -501,91 +498,6 @@ class _CatalogPageState extends State<CatalogPage> {
 }
 
 enum _GuestPromptKind { borrow, loans }
-
-class _GuestPromptSheet extends StatelessWidget {
-  const _GuestPromptSheet({
-    required this.title,
-    required this.message,
-    this.onLoginTap,
-  });
-
-  final String title;
-  final String message;
-  final VoidCallback? onLoginTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                  color: BookVaultColors.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.lock_outline,
-                  size: 24,
-                  color: BookVaultColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: bookVaultSerif(
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: BookVaultColors.muted,
-                fontSize: 14,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onLoginTap == null
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      onLoginTap?.call();
-                    },
-              icon: const Icon(Icons.login, size: 20),
-              label: const Text("Masuk / Daftar"),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text("Nanti saja"),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Beranda tab: ink header, search, and the numbered catalog grid.
 class _CatalogTab extends StatefulWidget {
