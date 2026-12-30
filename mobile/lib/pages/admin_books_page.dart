@@ -15,15 +15,20 @@ typedef CreateBookFn =
       required int copiesTotal,
     });
 
+typedef UpdateBookCopiesFn =
+    Future<void> Function(String bookId, int copiesTotal);
+
 class AdminBooksPage extends StatefulWidget {
   const AdminBooksPage({
     super.key,
     required this.fetcher,
     required this.onCreate,
+    this.onUpdateCopies,
   });
 
   final BooksFetcher fetcher;
   final CreateBookFn onCreate;
+  final UpdateBookCopiesFn? onUpdateCopies;
 
   @override
   State<AdminBooksPage> createState() => _AdminBooksPageState();

@@ -333,6 +333,8 @@ class _BookVaultAppState extends State<BookVaultApp> {
                 genre: genre,
                 copiesTotal: copiesTotal,
               ),
+          updateBookCopies: (bookId, copiesTotal) =>
+              client.updateAdminBookCopies(token, bookId, copiesTotal),
           loansFetcher: (status) => client.fetchAdminLoans(token, status),
           onForceReturn: (loan) => client.forceReturnLoan(token, loan.id),
         ),
