@@ -11,6 +11,7 @@ import "../services/avatar_service.dart";
 import "../theme.dart";
 import "../widgets/avatar_circle.dart";
 import "../widgets/book_card.dart";
+import "../widgets/book_detail_sheet.dart";
 import "../widgets/brand_mark.dart";
 import "../widgets/catalog_filter_bar.dart";
 import "../widgets/catalog_filter_sheet.dart";
@@ -1026,14 +1027,24 @@ class _CatalogTabState extends State<_CatalogTab> {
         crossAxisSpacing: 12,
         mainAxisExtent: 336,
       ),
-      itemBuilder: (context, index) => BookCard(
-        book: _books[index],
-        index: _paged ? (_page - 1) * _pageLimit + index : index,
-        fillHeight: true,
-        onBorrowTap: widget.onBorrow == null
-            ? null
-            : () => _confirmBorrow(_books[index]),
-      ),
+      itemBuilder: (context, index) {
+        final book = _books[index];
+        return BookCard(
+          book: book,
+          index: _paged ? (_page - 1) * _pageLimit + index : index,
+          fillHeight: true,
+          onTap: () => BookDetailSheet.show(
+            context,
+            book: book,
+            onBorrowTap: widget.onBorrow == null
+                ? null
+                : () => _confirmBorrow(book),
+          ),
+          onBorrowTap: widget.onBorrow == null
+              ? null
+              : () => _confirmBorrow(book),
+        );
+      },
     );
   }
 
