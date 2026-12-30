@@ -190,4 +190,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip("Panel Admin"), findsNothing);
   });
+
+  testWidgets("admin books page updates stock copies and reloads catalog", (
+    tester,
+  ) async {
+    var fetchCount = 0;
+    String? updatedId;
+    int? updatedCopies;
+    var currentCopies = 3;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdminBooksPage(
+            fetcher: (_) async {
+              fetchCount += 1;
+              return [
+                Book(
+                  id: _book.id,
+                  title: _book.title,
+                  author: _book.author,
+                  genre: _book.genre,
+                  copiesTotal: currentCopies,
+                  availableCopies: currentCopies - 1,
+                ),
+              ];
+            },
+            onCreate:
+                ({
+                  required title,
+                  required author,
+                  required genre,
+                  required copiesTotal,
+                }) async {},
+            onUpdateCopies: (bookId, copiesTotal) async {
+              updatedId = bookId;
+              updatedCopies = copiesTotal;
+              currentCopies = copiesTotal;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Stok: 2/3 tersedia"), findsOneWidget);
+
+    await tester.ensureVisible(find.text("Ubah stok"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Ubah stok"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip("Tambah salinan"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Simpan"));
+    await tester.pumpAndSettle();
+
+    expect(updatedId, _book.id);
+    expect(updatedCopies, 4);
+    expect(fetchCount, 2);
+    expect(find.text("Stok buku diperbarui."), findsOneWidget);
+    expect(find.text("Stok: 3/4 tersedia"), findsOneWidget);
+  });
 }
