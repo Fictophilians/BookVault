@@ -4,6 +4,7 @@ import "../models/book.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
 import "../widgets/book_card.dart";
+import "../widgets/edit_book_copies_dialog.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 
@@ -129,6 +130,21 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _editCopies(Book book) async {
+    final onUpdate = widget.onUpdateCopies;
+    if (onUpdate == null) return;
+    final saved = await EditBookCopiesDialog.show(
+      context,
+      book: book,
+      onSave: (copiesTotal) => onUpdate(book.id, copiesTotal),
+    );
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Stok buku diperbarui.")));
+    await _load();
   }
 
   @override
@@ -290,7 +306,37 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
                   )
                 else
                   for (var i = 0; i < _books.length; i++) ...[
-                    BookCard(book: _books[i], index: i),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        BookCard(book: _books[i], index: i),
+                        if (widget.onUpdateCopies != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  "Stok: ${_books[i].availableCopies}/${_books[i].copiesTotal} tersedia",
+                                  style: const TextStyle(
+                                    color: BookVaultColors.muted,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _editCopies(_books[i]),
+                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                label: const Text("Ubah stok"),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                     const SizedBox(height: 12),
                   ],
               ],
