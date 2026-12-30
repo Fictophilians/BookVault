@@ -90,6 +90,14 @@ class ApiClient {
     return _send(() => _client.delete(url, headers: headers));
   }
 
+  Future<http.Response> _patch(
+    Uri url, {
+    Map<String, String>? headers,
+    Object? body,
+  }) {
+    return _send(() => _client.patch(url, headers: headers, body: body));
+  }
+
   Future<String> register(String name, String email, String password) async {
     final session = await registerSession(name, email, password);
     return session.token;
@@ -296,6 +304,30 @@ class ApiClient {
       throw ApiException(
         decoded["error"]?.toString() ??
             "Tambah buku gagal (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+    return Book.fromJson(Map<String, dynamic>.from(decoded["book"] as Map));
+  }
+
+  Future<Book> updateAdminBookCopies(
+    String token,
+    String bookId,
+    int copiesTotal,
+  ) async {
+    final response = await _patch(
+      Uri.parse("$_baseUrl/api/admin/books/$bookId"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"copiesTotal": copiesTotal}),
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Ubah stok gagal (${response.statusCode})",
         statusCode: response.statusCode,
       );
     }

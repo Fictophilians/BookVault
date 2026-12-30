@@ -1,0 +1,83 @@
+import "package:bookvault/models/book.dart";
+import "package:bookvault/theme.dart";
+import "package:bookvault/widgets/book_detail_sheet.dart";
+import "package:flutter/material.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:google_fonts/google_fonts.dart";
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets("BookDetailSheet shows full metadata, stock counts, and borrows", (
+    tester,
+  ) async {
+    var borrowed = 0;
+    const book = Book(
+      id: "b1",
+      title: "Petualangan Sherlock Holmes Edisi Lengkap Kolektor",
+      author: "Sir Arthur Conan Doyle",
+      genre: "Misteri",
+      copiesTotal: 4,
+      availableCopies: 3,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBookVaultTheme(),
+        home: Scaffold(
+          body: BookDetailSheet(book: book, onBorrowTap: () => borrowed++),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(book.title), findsOneWidget);
+    expect(find.text(book.author), findsOneWidget);
+    expect(find.text("MISTERI"), findsOneWidget);
+    expect(find.text("3"), findsOneWidget);
+    expect(find.text("1"), findsOneWidget);
+    expect(find.text("4"), findsOneWidget);
+
+    await tester.ensureVisible(find.text("Pinjam buku ini"));
+    await tester.tap(find.text("Pinjam buku ini"));
+    expect(borrowed, 1);
+  });
+
+  testWidgets("BookDetailSheet disables borrow when out of stock and fits 320px", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    var borrowed = 0;
+    const book = Book(
+      id: "b2",
+      title: "Judul Buku Sangat Panjang Sekali Untuk Menguji Wrapping Di Layar Sempit",
+      author: "Penulis Dengan Nama Lengkap Panjang",
+      genre: "Pengembangan Diri",
+      copiesTotal: 2,
+      availableCopies: 0,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBookVaultTheme(),
+        home: Scaffold(
+          body: BookDetailSheet(book: book, onBorrowTap: () => borrowed++),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Stok sedang habis"), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, "Stok sedang habis"),
+    );
+    expect(button.onPressed, isNull);
+    expect(borrowed, 0);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -9,27 +9,18 @@ import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../services/avatar_service.dart";
 import "../theme.dart";
-import "../widgets/avatar_circle.dart";
+import "../widgets/avatar_action_sheet.dart";
 import "../widgets/book_card.dart";
-import "../widgets/brand_mark.dart";
+import "../widgets/book_detail_sheet.dart";
 import "../widgets/catalog_filter_bar.dart";
 import "../widgets/catalog_filter_sheet.dart";
+import "../widgets/catalog_pager.dart";
+import "../widgets/guest_prompt_sheet.dart";
+import "../widgets/home_header.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 import "my_loans_page.dart";
 import "profile_page.dart";
-
-String _initialsFor(String value) {
-  final words = value
-      .trim()
-      .split(RegExp(r"\s+"))
-      .where((word) => word.isNotEmpty)
-      .toList();
-  if (words.isEmpty) return "?";
-  if (words.length == 1) return words.first.substring(0, 1).toUpperCase();
-  return (words.first.substring(0, 1) + words.last.substring(0, 1))
-      .toUpperCase();
-}
 
 /// Keeps a PageView tab alive so switching tabs never rebuilds or refetches it.
 class _KeepAliveTab extends StatefulWidget {
@@ -204,31 +195,25 @@ class _CatalogPageState extends State<CatalogPage> {
             "Masuk untuk melihat pinjaman aktif, tenggat, dan riwayat bacaanmu.",
       ),
     };
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => _GuestPromptSheet(
-        title: prompt.title,
-        message: prompt.message,
-        onLoginTap: widget.onLoginTap,
-      ),
+    GuestPromptSheet.show(
+      context,
+      title: prompt.title,
+      message: prompt.message,
+      onLoginTap: widget.onLoginTap,
     );
   }
 
   Future<void> _changeAvatar() async {
     final service = widget.avatarService;
     if (service == null) return;
-    final action = await showModalBottomSheet<_AvatarAction>(
-      context: context,
-      useSafeArea: true,
-      builder: (sheetContext) =>
-          _AvatarActionSheet(hasPhoto: widget.avatarPath != null),
+    final action = await AvatarActionSheet.show(
+      context,
+      hasPhoto: widget.avatarPath != null,
     );
     if (action == null || !mounted) return;
 
     try {
-      if (action == _AvatarAction.remove) {
+      if (action == AvatarAction.remove) {
         // Server-first: if the backend delete fails the photo stays, so it
         // cannot resurrect on the next login.
         try {
@@ -259,7 +244,7 @@ class _CatalogPageState extends State<CatalogPage> {
         ).showSnackBar(const SnackBar(content: Text("Foto profil dihapus.")));
         return;
       }
-      final source = action == _AvatarAction.camera
+      final source = action == AvatarAction.camera
           ? AvatarSource.camera
           : AvatarSource.gallery;
       final path = await service.pickAndSave(source);
@@ -500,215 +485,6 @@ class _CatalogPageState extends State<CatalogPage> {
 }
 
 enum _GuestPromptKind { borrow, loans }
-
-enum _AvatarAction { gallery, camera, remove }
-
-class _AvatarActionSheet extends StatelessWidget {
-  const _AvatarActionSheet({required this.hasPhoto});
-
-  final bool hasPhoto;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget option({
-      required IconData icon,
-      required String title,
-      required String subtitle,
-      required _AvatarAction action,
-      Color tint = BookVaultColors.primary,
-    }) {
-      return Material(
-        color: BookVaultColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(BookVaultRadii.card),
-          side: const BorderSide(color: BookVaultColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.of(context).pop(action),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: tint.withValues(alpha: 0.09),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 21, color: tint),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            color: BookVaultColors.ink,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: BookVaultColors.muted,
-                            fontSize: 12.5,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              "Ganti foto profil",
-              style: bookVaultSerif(
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 16),
-            option(
-              icon: Icons.photo_library_outlined,
-              title: "Dari galeri",
-              subtitle: "Pilih foto dari perangkatmu",
-              action: _AvatarAction.gallery,
-            ),
-            const SizedBox(height: 10),
-            option(
-              icon: Icons.photo_camera_outlined,
-              title: "Ambil foto",
-              subtitle: "Gunakan kamera sekarang",
-              action: _AvatarAction.camera,
-            ),
-            if (hasPhoto) ...[
-              const SizedBox(height: 10),
-              option(
-                icon: Icons.delete_outline,
-                title: "Hapus foto profil",
-                subtitle: "Kembali ke inisial nama",
-                action: _AvatarAction.remove,
-                tint: BookVaultColors.danger,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GuestPromptSheet extends StatelessWidget {
-  const _GuestPromptSheet({
-    required this.title,
-    required this.message,
-    this.onLoginTap,
-  });
-
-  final String title;
-  final String message;
-  final VoidCallback? onLoginTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                  color: BookVaultColors.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.lock_outline,
-                  size: 24,
-                  color: BookVaultColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: bookVaultSerif(
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: BookVaultColors.muted,
-                fontSize: 14,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onLoginTap == null
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      onLoginTap?.call();
-                    },
-              icon: const Icon(Icons.login, size: 20),
-              label: const Text("Masuk / Daftar"),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text("Nanti saja"),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Beranda tab: ink header, search, and the numbered catalog grid.
 class _CatalogTab extends StatefulWidget {
@@ -1026,14 +802,24 @@ class _CatalogTabState extends State<_CatalogTab> {
         crossAxisSpacing: 12,
         mainAxisExtent: 336,
       ),
-      itemBuilder: (context, index) => BookCard(
-        book: _books[index],
-        index: _paged ? (_page - 1) * _pageLimit + index : index,
-        fillHeight: true,
-        onBorrowTap: widget.onBorrow == null
-            ? null
-            : () => _confirmBorrow(_books[index]),
-      ),
+      itemBuilder: (context, index) {
+        final book = _books[index];
+        return BookCard(
+          book: book,
+          index: _paged ? (_page - 1) * _pageLimit + index : index,
+          fillHeight: true,
+          onTap: () => BookDetailSheet.show(
+            context,
+            book: book,
+            onBorrowTap: widget.onBorrow == null
+                ? null
+                : () => _confirmBorrow(book),
+          ),
+          onBorrowTap: widget.onBorrow == null
+              ? null
+              : () => _confirmBorrow(book),
+        );
+      },
     );
   }
 
@@ -1056,7 +842,7 @@ class _CatalogTabState extends State<_CatalogTab> {
               controller: _scrollController,
               padding: EdgeInsets.zero,
               children: [
-                _HomeHeader(
+                HomeHeader(
                   greetingName: widget.greetingName,
                   avatarPath: widget.avatarPath,
                   isLoggedIn: widget.isLoggedIn,
@@ -1130,7 +916,7 @@ class _CatalogTabState extends State<_CatalogTab> {
                             _buildGrid(crossAxisCount),
                             if (_paged && _totalPages > 1) ...[
                               const SizedBox(height: 20),
-                              _CatalogPager(
+                              CatalogPager(
                                 page: _page,
                                 totalPages: _totalPages,
                                 onPageSelected: _goToPage,
@@ -1157,330 +943,6 @@ class _CatalogTabState extends State<_CatalogTab> {
           ],
         );
       },
-    );
-  }
-}
-
-/// Compact page-number pager for logged-in members: symbol arrows plus the
-/// current page and its neighbours (first/last pinned with ellipses).
-/// Every target stays at least 44px.
-class _CatalogPager extends StatelessWidget {
-  const _CatalogPager({
-    required this.page,
-    required this.totalPages,
-    required this.onPageSelected,
-  });
-
-  final int page;
-  final int totalPages;
-  final ValueChanged<int> onPageSelected;
-
-  List<int?> _visiblePages() {
-    if (totalPages <= 5) {
-      return [for (var p = 1; p <= totalPages; p++) p];
-    }
-    final pages = <int>{
-      1,
-      totalPages,
-      page - 1,
-      page,
-      page + 1,
-    }.where((p) => p >= 1 && p <= totalPages).toList()..sort();
-    final result = <int?>[];
-    for (var i = 0; i < pages.length; i++) {
-      if (i > 0 && pages[i] - pages[i - 1] > 1) result.add(null);
-      result.add(pages[i]);
-    }
-    return result;
-  }
-
-  Widget _pageButton(int target, {required bool current}) {
-    return Semantics(
-      button: true,
-      selected: current,
-      label: "Halaman $target",
-      child: Material(
-        color: current ? BookVaultColors.primary : BookVaultColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(BookVaultRadii.control),
-          side: BorderSide(
-            color: current ? BookVaultColors.primary : BookVaultColors.border,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: current ? null : () => onPageSelected(target),
-          child: Container(
-            key: ValueKey("page-$target"),
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            child: Text(
-              "$target",
-              style: TextStyle(
-                color: current
-                    ? BookVaultColors.onPrimary
-                    : BookVaultColors.ink,
-                fontSize: 14,
-                fontWeight: current ? FontWeight.w700 : FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _arrowButton({
-    required IconData icon,
-    required String tooltip,
-    required int target,
-    required bool enabled,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: IconButton(
-        key: ValueKey(tooltip),
-        onPressed: enabled ? () => onPageSelected(target) : null,
-        icon: Icon(icon, size: 20),
-        color: BookVaultColors.primary,
-        disabledColor: BookVaultColors.muted.withValues(alpha: 0.4),
-        style: IconButton.styleFrom(
-          backgroundColor: BookVaultColors.surface,
-          side: const BorderSide(color: BookVaultColors.border),
-          minimumSize: const Size(44, 44),
-          maximumSize: const Size(44, 44),
-          padding: EdgeInsets.zero,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: "Navigasi halaman katalog, halaman $page dari $totalPages",
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          _arrowButton(
-            icon: Icons.chevron_left,
-            tooltip: "Sebelumnya",
-            target: page - 1,
-            enabled: page > 1,
-          ),
-          for (final entry in _visiblePages()) ...[
-            if (entry == null)
-              const SizedBox(
-                width: 24,
-                height: 44,
-                child: Center(
-                  child: Text(
-                    "…",
-                    style: TextStyle(
-                      color: BookVaultColors.muted,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              )
-            else
-              _pageButton(entry, current: entry == page),
-          ],
-          _arrowButton(
-            icon: Icons.chevron_right,
-            tooltip: "Berikutnya",
-            target: page + 1,
-            enabled: page < totalPages,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.greetingName,
-    this.avatarPath,
-    required this.isLoggedIn,
-    required this.isAdmin,
-    this.onOpenAdmin,
-    this.onLoginTap,
-    this.onLogout,
-  });
-
-  final String greetingName;
-  final String? avatarPath;
-  final bool isLoggedIn;
-  final bool isAdmin;
-  final VoidCallback? onOpenAdmin;
-  final VoidCallback? onLoginTap;
-  final VoidCallback? onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    final initials = _initialsFor(greetingName);
-    return Container(
-      decoration: const BoxDecoration(
-        color: BookVaultColors.ink,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(BookVaultRadii.sheet),
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final horizontal = constraints.maxWidth >= 600 ? 24.0 : 16.0;
-            return Padding(
-              padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: BrandMark(
-                                  markSize: 32,
-                                  wordmarkSize: 22,
-                                  variant: BrandMarkVariant.onTeal,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (isAdmin && onOpenAdmin != null) ...[
-                            _HeaderAction(
-                              tooltip: "Panel Admin",
-                              icon: Icons.admin_panel_settings_outlined,
-                              onPressed: onOpenAdmin,
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          if (isLoggedIn && onLogout != null)
-                            _HeaderAction(
-                              tooltip: "Keluar",
-                              icon: Icons.logout,
-                              onPressed: onLogout,
-                            )
-                          else if (!isLoggedIn && onLoginTap != null)
-                            _HeaderAction(
-                              tooltip: "Masuk",
-                              icon: Icons.login,
-                              onPressed: onLoginTap,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          AvatarCircle(
-                            initials: initials,
-                            size: 40,
-                            avatarPath: avatarPath,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  "Halo, $greetingName",
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: BookVaultColors.onInk,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  "Perpustakaan BookVault",
-                                  style: TextStyle(
-                                    color: BookVaultColors.onInkMuted,
-                                    fontSize: 12.5,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          "MAU BACA APA HARI INI?",
-                          style: bookVaultDisplay(
-                            fontSize: 32,
-                            color: BookVaultColors.onInk,
-                            height: 1.04,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: 64,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: BookVaultColors.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderAction extends StatelessWidget {
-  const _HeaderAction({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon, size: 21),
-      color: BookVaultColors.onInk,
-      style: IconButton.styleFrom(
-        backgroundColor: BookVaultColors.onInk.withValues(alpha: 0.08),
-        minimumSize: const Size(44, 44),
-        maximumSize: const Size(44, 44),
-        padding: EdgeInsets.zero,
-      ),
     );
   }
 }

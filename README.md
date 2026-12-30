@@ -21,7 +21,10 @@ sedangkan anggota login menelusuri katalog per halaman (12 buku, kontrol
 nomor halaman `‹ 1 2 3 ›`) lewat `GET /api/books?page=&limit=`. Katalog juga
 mendukung filter genre, ketersediaan (`available=true`), dan urutan
 (`sort=title_asc|title_desc|available_desc|newest`), dengan daftar genre
-dinamis dari `GET /api/books/genres`.
+dinamis dari `GET /api/books/genres`. Mengetuk kartu buku membuka bottom sheet
+detail buku (`BookDetailSheet`) dengan tombol pinjam langsung; panel admin
+mendukung ubah stok salinan lewat `PATCH /api/admin/books/:id`, dan judul buku
+duplikat pada `POST /api/admin/books` mengembalikan `409 Conflict`.
 
 ## Backend
 

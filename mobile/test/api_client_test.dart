@@ -170,4 +170,46 @@ void main() {
       ),
     );
   });
+
+  test("updateAdminBookCopies sends PATCH and preserves 409 statusCode", () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          '{"book":{"id":"b1","title":"Laskar","author":"Andrea","genre":"Novel","copiesTotal":5,"availableCopies":4}}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final updated = await client.updateAdminBookCopies("tok", "b1", 5);
+    expect(captured.method, "PATCH");
+    expect(captured.url.path, "/api/admin/books/b1");
+    expect(captured.headers["authorization"], "Bearer tok");
+    expect(captured.body, '{"copiesTotal":5}');
+    expect(updated.copiesTotal, 5);
+    expect(updated.availableCopies, 4);
+
+    final conflictClient = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient(
+        (_) async => http.Response(
+          '{"error":"Jumlah salinan tidak boleh kurang dari 2 pinjaman aktif."}',
+          409,
+          headers: {"content-type": "application/json"},
+        ),
+      ),
+    );
+    await expectLater(
+      conflictClient.updateAdminBookCopies("tok", "b1", 1),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, "statusCode", 409)
+            .having((e) => e.message, "message", contains("2 pinjaman aktif")),
+      ),
+    );
+  });
 }

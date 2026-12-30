@@ -17,6 +17,15 @@ const createBookSchema = z.object({
 
 const VALID_STATUSES: AdminLoanStatus[] = ["all", "active", "overdue", "returned"];
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
 export function createAdminRouter(deps: {
   loans: LoanRepo;
   books: BookRepo;
@@ -35,8 +44,16 @@ export function createAdminRouter(deps: {
         res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
         return;
       }
-      const book = await deps.books.create(parsed.data);
-      res.status(201).json({ book: { ...book, availableCopies: book.copiesTotal } });
+      try {
+        const book = await deps.books.create(parsed.data);
+        res.status(201).json({ book: { ...book, availableCopies: book.copiesTotal } });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          res.status(409).json({ error: "Judul buku sudah ada." });
+          return;
+        }
+        throw error;
+      }
     } catch (error) {
       next(error);
     }
