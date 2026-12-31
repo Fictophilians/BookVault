@@ -212,4 +212,44 @@ void main() {
       ),
     );
   });
+
+  test("renewLoan sends POST and preserves 409 statusCode", () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          '{"loan":{"id":"l1","bookId":"b1","userId":"u1","borrowedAt":"2026-12-01T00:00:00Z","dueAt":"2026-12-15T00:00:00Z"}}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final renewed = await client.renewLoan("tok", "l1");
+    expect(captured.method, "POST");
+    expect(captured.url.path, "/api/loans/l1/renew");
+    expect(captured.headers["authorization"], "Bearer tok");
+    expect(renewed.isRenewed, isTrue);
+
+    final conflictClient = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient(
+        (_) async => http.Response(
+          '{"error":"Pinjaman sudah pernah diperpanjang (maksimal 1 kali)."}',
+          409,
+          headers: {"content-type": "application/json"},
+        ),
+      ),
+    );
+    await expectLater(
+      conflictClient.renewLoan("tok", "l1"),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, "statusCode", 409)
+            .having((e) => e.message, "message", contains("diperpanjang")),
+      ),
+    );
+  });
 }

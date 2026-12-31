@@ -238,6 +238,22 @@ class ApiClient {
     return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
   }
 
+  Future<Loan> renewLoan(String token, String loanId) async {
+    final response = await _post(
+      Uri.parse("$_baseUrl/api/loans/$loanId/renew"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Perpanjangan gagal (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+    return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
+  }
+
   Future<List<Loan>> fetchMyLoans(String token) async {
     final response = await _get(
       Uri.parse("$_baseUrl/api/loans/me"),
