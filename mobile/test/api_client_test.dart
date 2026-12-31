@@ -252,4 +252,44 @@ void main() {
       ),
     );
   });
+
+  test("updateProfileName sends PATCH and changePassword sends PUT", () async {
+    final seen = <http.Request>[];
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        seen.add(request);
+        if (request.url.path == "/api/auth/me") {
+          return http.Response(
+            '{"user":{"id":"u1","name":"Adi Baru","email":"a@b.c","role":"STUDENT"}}',
+            200,
+            headers: {"content-type": "application/json"},
+          );
+        }
+        return http.Response(
+          '{"ok":true}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final updated = await client.updateProfileName("tok", "  Adi Baru  ");
+    expect(updated.name, "Adi Baru");
+    expect(seen[0].method, "PATCH");
+    expect(seen[0].url.path, "/api/auth/me");
+    expect(seen[0].body, '{"name":"Adi Baru"}');
+
+    await client.changePassword(
+      "tok",
+      currentPassword: "old-password",
+      newPassword: "new-password-1",
+    );
+    expect(seen[1].method, "PUT");
+    expect(seen[1].url.path, "/api/auth/password");
+    expect(
+      seen[1].body,
+      '{"currentPassword":"old-password","newPassword":"new-password-1"}',
+    );
+  });
 }

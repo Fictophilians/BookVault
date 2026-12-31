@@ -163,6 +163,44 @@ class ApiClient {
     return _decodeUserResponse(response, "Foto profil gagal dihapus");
   }
 
+  Future<AppUser> updateProfileName(String token, String name) async {
+    final response = await _patch(
+      Uri.parse("$_baseUrl/api/auth/me"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"name": name.trim()}),
+    );
+    return _decodeUserResponse(response, "Nama gagal diperbarui");
+  }
+
+  Future<void> changePassword(
+    String token, {
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await _put(
+      Uri.parse("$_baseUrl/api/auth/password"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({
+        "currentPassword": currentPassword,
+        "newPassword": newPassword,
+      }),
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Password gagal diubah (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
   AppUser _decodeUserResponse(http.Response response, String fallbackMessage) {
     final decoded = _decodeJson(response);
     if (response.statusCode != 200) {
