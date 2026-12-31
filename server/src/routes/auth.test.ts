@@ -55,6 +55,14 @@ class FakeUserRepo implements UserRepo {
     user.updatedAt = new Date();
     return user;
   }
+
+  async updatePassword(id: string, passwordHash: string): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) throw new Error("user not found");
+    user.passwordHash = passwordHash;
+    user.updatedAt = new Date();
+    return user;
+  }
 }
 
 const repo = new FakeUserRepo();
