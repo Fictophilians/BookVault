@@ -34,12 +34,6 @@ Color _spineFor(String title) {
   return _spineColors[seed % _spineColors.length];
 }
 
-bool _isOverdueNow(Loan loan, DateTime now) =>
-    loan.isActive && now.isAfter(loan.dueAt);
-
-int _lateDays(Loan loan, DateTime now) =>
-    (now.difference(loan.dueAt).inHours / 24).ceil().clamp(1, 1 << 30);
-
 /// Full-page loans screen (kept for standalone use and tests). Inside the
 /// home shell the same body is hosted as the Pinjaman tab via [MyLoansTab].
 class MyLoansPage extends StatefulWidget {
@@ -205,8 +199,8 @@ class MyLoansTab extends StatelessWidget {
     final now = DateTime.now();
     final active = loans.where((loan) => loan.isActive).toList()
       ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
-    final overdue = active.where((loan) => _isOverdueNow(loan, now)).toList();
-    final onTime = active.where((loan) => !_isOverdueNow(loan, now)).toList();
+    final overdue = active.where((loan) => loan.isOverdueAt(now)).toList();
+    final onTime = active.where((loan) => !loan.isOverdueAt(now)).toList();
     final returned = loans.where((loan) => !loan.isActive).toList()
       ..sort(
         (a, b) => (b.returnedAt ?? b.dueAt).compareTo(a.returnedAt ?? a.dueAt),
@@ -380,7 +374,7 @@ class _LoanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final overdue = _isOverdueNow(loan, now);
+    final overdue = loan.isOverdueAt(now);
     final fine = loan.fineAmount ?? 0;
     final statusColor = loan.returnedAt != null
         ? (fine > 0 ? BookVaultColors.warning : BookVaultColors.success)
@@ -556,7 +550,7 @@ class _LoanCard extends StatelessWidget {
                 if (overdue) ...[
                   const SizedBox(height: 4),
                   Text(
-                    "Denda berjalan ≈ Rp${_lateDays(loan, now) * 1000}",
+                    "Denda berjalan ≈ Rp${loan.runningFineAt(now)}",
                     style: const TextStyle(
                       color: BookVaultColors.warning,
                       fontSize: 12,
@@ -596,8 +590,8 @@ class _LoanCard extends StatelessWidget {
     if (loan.returnedAt != null) {
       return fineText(loan);
     }
-    if (now.isAfter(loan.dueAt)) {
-      return "Telat ${_lateDays(loan, now)} hari · batas ${DateFormat("d MMM yyyy").format(loan.dueAt)}";
+    if (loan.isOverdueAt(now)) {
+      return "Telat ${loan.lateDaysAt(now)} hari · batas ${DateFormat("d MMM yyyy").format(loan.dueAt)}";
     }
     final remaining = loan.dueAt.difference(now).inDays;
     return remaining <= 0
