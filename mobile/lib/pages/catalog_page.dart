@@ -64,6 +64,7 @@ class CatalogPage extends StatefulWidget {
     this.onBorrow,
     this.loansFetcher,
     this.onReturnLoan,
+    this.onRenewLoan,
     this.pagedFetcher,
     this.filteredBooksFetcher,
     this.filteredPagedBooksFetcher,
@@ -86,6 +87,7 @@ class CatalogPage extends StatefulWidget {
   final Future<void> Function(Book book)? onBorrow;
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
+  final LoanRenewer? onRenewLoan;
   final PagedBooksFetcher? pagedFetcher;
   final FilteredBooksFetcher? filteredBooksFetcher;
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
@@ -161,6 +163,11 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<void> _returnLoanFromShell(Loan loan) async {
     final returner = widget.onReturnLoan;
     if (returner != null) await returner(loan);
+  }
+
+  Future<void> _renewLoanFromShell(Loan loan) async {
+    final renewer = widget.onRenewLoan;
+    if (renewer != null) await renewer(loan);
   }
 
   void _selectTab(int index) {
@@ -348,6 +355,7 @@ class _CatalogPageState extends State<CatalogPage> {
       onRetry: _reloadLoans,
       onRefresh: _reloadLoans,
       onReturnLoan: _returnLoanFromShell,
+      onRenewLoan: widget.onRenewLoan == null ? null : _renewLoanFromShell,
       onChanged: _reloadLoans,
       onBrowseCatalog: () => _selectTab(0),
     );

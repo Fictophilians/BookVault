@@ -27,6 +27,7 @@ class BookVaultApp extends StatefulWidget {
     this.authenticator,
     this.loansFetcher,
     this.loanReturner,
+    this.loanRenewer,
     this.avatarService,
     this.avatarUploader,
     this.avatarDeleter,
@@ -43,6 +44,7 @@ class BookVaultApp extends StatefulWidget {
   final Authenticator? authenticator;
   final Future<List<Loan>> Function()? loansFetcher;
   final Future<void> Function(Loan loan)? loanReturner;
+  final Future<void> Function(Loan loan)? loanRenewer;
   final AvatarService? avatarService;
   final Future<void> Function(String dataUrl)? avatarUploader;
   final Future<void> Function()? avatarDeleter;
@@ -292,6 +294,13 @@ class _BookVaultAppState extends State<BookVaultApp> {
     return ApiClient().returnLoan(token, loan.id);
   }
 
+  Future<void> _renewLoan(Loan loan) {
+    if (widget.loanRenewer != null) return widget.loanRenewer!(loan);
+    final token = _token;
+    if (token == null) return Future.value();
+    return ApiClient().renewLoan(token, loan.id);
+  }
+
   Future<void> _uploadAvatarToBackend(String dataUrl, {String? token}) async {
     if (widget.avatarUploader != null) {
       await widget.avatarUploader!(dataUrl);
@@ -432,6 +441,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       filteredPagedBooksFetcher: widget.filteredPagedBooksFetcher,
       genresFetcher: widget.genresFetcher,
       onReturnLoan: _returnLoan,
+      onRenewLoan: _renewLoan,
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,
     );
