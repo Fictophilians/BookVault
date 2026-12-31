@@ -113,6 +113,13 @@ class FakeLoanRepo implements LoanRepo {
     return loan;
   }
 
+  async updateDueAt(id: string, dueAt: Date): Promise<Loan> {
+    const loan = this.loans.find((item) => item.id === id);
+    assert.ok(loan);
+    loan.dueAt = dueAt;
+    return loan;
+  }
+
   async findAll(_status: string, _now: Date) {
     const now = new Date("2026-12-01T00:00:00Z");
     return this.loans.map((loan) => ({

@@ -151,6 +151,12 @@ const fakeLoans: LoanRepo = {
     loan.fineAmount = fineAmount;
     return loan;
   },
+  async updateDueAt(id: string, dueAt: Date) {
+    const loan = loansState.find((item) => item.id === id);
+    assert.ok(loan);
+    loan.dueAt = dueAt;
+    return loan;
+  },
   async findByUser() {
     return [];
   },
