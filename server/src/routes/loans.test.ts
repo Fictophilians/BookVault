@@ -287,4 +287,60 @@ describe("loans routes", () => {
     assert.equal(body.loans.length, 1);
     assert.equal(body.loans[0]?.book.id, "book-2");
   });
+
+  it("renews an active on-time loan once for 7 days and rejects a second renewal", async () => {
+    const { body } = await borrow(tokenFor("u1"), "book-1");
+    const created = body.loan as Loan;
+
+    nowValue = new Date(T0.getTime() + 5 * DAY_MS);
+    const first = await fetch(`${base}/api/loans/${created.id}/renew`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenFor("u1")}` },
+    });
+    assert.equal(first.status, 200);
+    const renewed = ((await first.json()) as { loan: Loan }).loan;
+    assert.equal(
+      new Date(renewed.dueAt).getTime(),
+      new Date(created.dueAt).getTime() + 7 * DAY_MS,
+    );
+
+    const second = await fetch(`${base}/api/loans/${created.id}/renew`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenFor("u1")}` },
+    });
+    assert.equal(second.status, 409);
+  });
+
+  it("rejects renewal when overdue, returned, owned by another user, or unauthenticated", async () => {
+    const { body } = await borrow(tokenFor("u1"), "book-1");
+    const loanId = (body.loan as Loan).id;
+
+    const unauth = await fetch(`${base}/api/loans/${loanId}/renew`, {
+      method: "POST",
+    });
+    assert.equal(unauth.status, 401);
+
+    const otherUser = await fetch(`${base}/api/loans/${loanId}/renew`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenFor("u2")}` },
+    });
+    assert.equal(otherUser.status, 404);
+
+    nowValue = new Date(T0.getTime() + 8 * DAY_MS);
+    const overdue = await fetch(`${base}/api/loans/${loanId}/renew`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenFor("u1")}` },
+    });
+    assert.equal(overdue.status, 409);
+
+    await fetch(`${base}/api/loans/${loanId}/return`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenFor("u1")}` },
+    });
+    const returned = await fetch(`${base}/api/loans/${loanId}/renew`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenFor("u1")}` },
+    });
+    assert.equal(returned.status, 409);
+  });
 });
