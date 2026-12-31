@@ -31,6 +31,8 @@ class BookVaultApp extends StatefulWidget {
     this.avatarService,
     this.avatarUploader,
     this.avatarDeleter,
+    this.nameUpdater,
+    this.passwordChanger,
     this.pagedBooksFetcher,
     this.filteredBooksFetcher,
     this.filteredPagedBooksFetcher,
@@ -48,6 +50,12 @@ class BookVaultApp extends StatefulWidget {
   final AvatarService? avatarService;
   final Future<void> Function(String dataUrl)? avatarUploader;
   final Future<void> Function()? avatarDeleter;
+  final Future<void> Function(String name)? nameUpdater;
+  final Future<void> Function({
+    required String currentPassword,
+    required String newPassword,
+  })?
+  passwordChanger;
   final PagedBooksFetcher? pagedBooksFetcher;
   final FilteredBooksFetcher? filteredBooksFetcher;
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
@@ -321,6 +329,43 @@ class _BookVaultAppState extends State<BookVaultApp> {
     await ApiClient().deleteAvatar(token);
   }
 
+  Future<void> _updateProfileName(String name) async {
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    if (widget.nameUpdater != null) {
+      await widget.nameUpdater!(name);
+    } else {
+      await ApiClient().updateProfileName(token, name);
+    }
+    try {
+      await _tokenStorage.writeName(name);
+    } catch (_) {
+      // Keep the updated name in memory even if secure storage fails.
+    }
+    if (!mounted) return;
+    setState(() => _userName = name);
+  }
+
+  Future<void> _changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    if (widget.passwordChanger != null) {
+      await widget.passwordChanger!(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return;
+    }
+    await ApiClient().changePassword(
+      token,
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+
   void _openAdmin() {
     final token = _token;
     if (token == null || _role != "ADMIN") return;
@@ -432,6 +477,8 @@ class _BookVaultAppState extends State<BookVaultApp> {
       onAvatarChanged: _handleAvatarChanged,
       onUploadAvatar: _uploadAvatarToBackend,
       onDeleteAvatar: _deleteAvatarFromBackend,
+      onUpdateName: _updateProfileName,
+      onChangePassword: _changePassword,
       onLoginTap: _openLogin,
       onLogout: _logout,
       onBorrow: _borrowBook,
