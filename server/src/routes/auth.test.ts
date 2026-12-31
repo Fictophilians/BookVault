@@ -47,12 +47,31 @@ class FakeUserRepo implements UserRepo {
     user.updatedAt = new Date();
     return user;
   }
+
+  async updateName(id: string, name: string): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) throw new Error("user not found");
+    user.name = name;
+    user.updatedAt = new Date();
+    return user;
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) throw new Error("user not found");
+    user.passwordHash = passwordHash;
+    user.updatedAt = new Date();
+    return user;
+  }
 }
 
 const repo = new FakeUserRepo();
 const app = express();
 app.use(express.json({ limit: "512kb" }));
-app.use("/api/auth", createAuthRouter(repo, { jwtSecret: SECRET }));
+app.use(
+  "/api/auth",
+  createAuthRouter(repo, { jwtSecret: SECRET, rateLimit: { limit: 100 } }),
+);
 app.get("/api/admin-only", requireAuth(SECRET), requireRole("ADMIN"), (_req, res) => {
   res.json({ ok: true });
 });
@@ -257,5 +276,135 @@ describe("auth routes", () => {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(adminRes.status, 200);
+  });
+
+  it("updates the display name via PATCH /api/auth/me and rejects invalid input", async () => {
+    const unauth = await fetch(`${base}/api/auth/me`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Adi Baru" }),
+    });
+    assert.equal(unauth.status, 401);
+
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+    const empty = await fetch(`${base}/api/auth/me`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ name: "   " }),
+    });
+    assert.equal(empty.status, 400);
+
+    const tooLong = await fetch(`${base}/api/auth/me`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ name: "A".repeat(81) }),
+    });
+    assert.equal(tooLong.status, 400);
+
+    const updated = await fetch(`${base}/api/auth/me`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ name: "  Adi Setio Updated  " }),
+    });
+    assert.equal(updated.status, 200);
+    const body = (await updated.json()) as { user: { name: string } };
+    assert.equal(body.user.name, "Adi Setio Updated");
+
+    const me = await fetch(`${base}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const meBody = (await me.json()) as { user: { name: string } };
+    assert.equal(meBody.user.name, "Adi Setio Updated");
+  });
+
+  it("changes password via PUT /api/auth/password and validates rules", async () => {
+    const created = await fetch(`${base}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Password Tester",
+        email: "pwchange@example.com",
+        password: "password-lama-1",
+      }),
+    });
+    assert.equal(created.status, 201);
+    const { token: pwToken } = (await created.json()) as { token: string };
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${pwToken}`,
+    };
+
+    const unauth = await fetch(`${base}/api/auth/password`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        currentPassword: "password-lama-1",
+        newPassword: "password-baru-2",
+      }),
+    });
+    assert.equal(unauth.status, 401);
+
+    const wrong = await fetch(`${base}/api/auth/password`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        currentPassword: "salah-banget",
+        newPassword: "password-baru-2",
+      }),
+    });
+    assert.equal(wrong.status, 401);
+
+    const shortPw = await fetch(`${base}/api/auth/password`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        currentPassword: "password-lama-1",
+        newPassword: "123",
+      }),
+    });
+    assert.equal(shortPw.status, 400);
+
+    const same = await fetch(`${base}/api/auth/password`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        currentPassword: "password-lama-1",
+        newPassword: "password-lama-1",
+      }),
+    });
+    assert.equal(same.status, 400);
+
+    const changed = await fetch(`${base}/api/auth/password`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        currentPassword: "password-lama-1",
+        newPassword: "password-baru-2",
+      }),
+    });
+    assert.equal(changed.status, 200);
+
+    const oldLogin = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "pwchange@example.com",
+        password: "password-lama-1",
+      }),
+    });
+    assert.equal(oldLogin.status, 401);
+
+    const newLogin = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "pwchange@example.com",
+        password: "password-baru-2",
+      }),
+    });
+    assert.equal(newLogin.status, 200);
   });
 });

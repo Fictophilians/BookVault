@@ -212,4 +212,110 @@ void main() {
       ),
     );
   });
+
+  test("renewLoan sends POST and preserves 409 statusCode", () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          '{"loan":{"id":"l1","bookId":"b1","userId":"u1","borrowedAt":"2026-12-01T00:00:00Z","dueAt":"2026-12-15T00:00:00Z"}}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final renewed = await client.renewLoan("tok", "l1");
+    expect(captured.method, "POST");
+    expect(captured.url.path, "/api/loans/l1/renew");
+    expect(captured.headers["authorization"], "Bearer tok");
+    expect(renewed.isRenewed, isTrue);
+
+    final conflictClient = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient(
+        (_) async => http.Response(
+          '{"error":"Pinjaman sudah pernah diperpanjang (maksimal 1 kali)."}',
+          409,
+          headers: {"content-type": "application/json"},
+        ),
+      ),
+    );
+    await expectLater(
+      conflictClient.renewLoan("tok", "l1"),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, "statusCode", 409)
+            .having((e) => e.message, "message", contains("diperpanjang")),
+      ),
+    );
+  });
+
+  test("updateProfileName sends PATCH and changePassword sends PUT", () async {
+    final seen = <http.Request>[];
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        seen.add(request);
+        if (request.url.path == "/api/auth/me") {
+          return http.Response(
+            '{"user":{"id":"u1","name":"Adi Baru","email":"a@b.c","role":"STUDENT"}}',
+            200,
+            headers: {"content-type": "application/json"},
+          );
+        }
+        return http.Response(
+          '{"ok":true}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final updated = await client.updateProfileName("tok", "  Adi Baru  ");
+    expect(updated.name, "Adi Baru");
+    expect(seen[0].method, "PATCH");
+    expect(seen[0].url.path, "/api/auth/me");
+    expect(seen[0].body, '{"name":"Adi Baru"}');
+
+    await client.changePassword(
+      "tok",
+      currentPassword: "old-password",
+      newPassword: "new-password-1",
+    );
+    expect(seen[1].method, "PUT");
+    expect(seen[1].url.path, "/api/auth/password");
+    expect(
+      seen[1].body,
+      '{"currentPassword":"old-password","newPassword":"new-password-1"}',
+    );
+  });
+
+  test("fetchAdminStats sends GET and parses library summary counts", () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          '{"stats":{"totalBooks":30,"totalCopies":64,"availableCopies":58,"activeLoans":6,"overdueLoans":2,"totalFines":5000}}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final stats = await client.fetchAdminStats("admin-tok");
+    expect(captured.method, "GET");
+    expect(captured.url.path, "/api/admin/stats");
+    expect(captured.headers["authorization"], "Bearer admin-tok");
+    expect(stats.totalBooks, 30);
+    expect(stats.totalCopies, 64);
+    expect(stats.availableCopies, 58);
+    expect(stats.activeLoans, 6);
+    expect(stats.overdueLoans, 2);
+    expect(stats.totalFines, 5000);
+  });
 }

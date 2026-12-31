@@ -48,6 +48,8 @@ class ProfileTab extends StatelessWidget {
     required this.onOpenLoans,
     this.avatarPath,
     this.onChangePhoto,
+    this.onEditName,
+    this.onChangePassword,
     this.onOpenAdmin,
     this.onLoginTap,
     this.onLogout,
@@ -64,6 +66,8 @@ class ProfileTab extends StatelessWidget {
   final VoidCallback onOpenLoans;
   final String? avatarPath;
   final VoidCallback? onChangePhoto;
+  final VoidCallback? onEditName;
+  final VoidCallback? onChangePassword;
   final VoidCallback? onOpenAdmin;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
@@ -443,6 +447,28 @@ class ProfileTab extends StatelessWidget {
                           subtitle: "Kelola katalog dan pinjaman",
                           onTap: onOpenAdmin!,
                         ),
+                      ],
+                      if (isLoggedIn &&
+                          (onEditName != null || onChangePassword != null)) ...[
+                        const SizedBox(height: 24),
+                        const SectionLabel(label: "Keamanan & Akun"),
+                        const SizedBox(height: 12),
+                        if (onEditName != null)
+                          _ProfileAction(
+                            icon: Icons.badge_outlined,
+                            title: "Ubah nama",
+                            subtitle: "Perbarui nama tampilan di aplikasi",
+                            onTap: onEditName!,
+                          ),
+                        if (onEditName != null && onChangePassword != null)
+                          const SizedBox(height: 10),
+                        if (onChangePassword != null)
+                          _ProfileAction(
+                            icon: Icons.lock_reset_outlined,
+                            title: "Ganti password",
+                            subtitle: "Perbarui kata sandi akunmu",
+                            onTap: onChangePassword!,
+                          ),
                       ],
                       const SizedBox(height: 24),
                       const SectionLabel(label: "Aturan Pinjam"),

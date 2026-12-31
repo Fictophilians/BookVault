@@ -24,7 +24,11 @@ mendukung filter genre, ketersediaan (`available=true`), dan urutan
 dinamis dari `GET /api/books/genres`. Mengetuk kartu buku membuka bottom sheet
 detail buku (`BookDetailSheet`) dengan tombol pinjam langsung; panel admin
 mendukung ubah stok salinan lewat `PATCH /api/admin/books/:id`, dan judul buku
-duplikat pada `POST /api/admin/books` mengembalikan `409 Conflict`.
+duplikat pada `POST /api/admin/books` mengembalikan `409 Conflict`. Anggota
+juga dapat memperpanjang pinjaman aktif 1× (+7 hari) via
+`POST /api/loans/:id/renew`, mengubah nama tampilan (`PATCH /api/auth/me`)
+dan password (`PUT /api/auth/password`) dari tab Akun, sementara admin melihat
+ringkasan statistik perpustakaan lewat `GET /api/admin/stats`.
 
 ## Backend
 

@@ -15,6 +15,8 @@ import "../widgets/book_detail_sheet.dart";
 import "../widgets/catalog_filter_bar.dart";
 import "../widgets/catalog_filter_sheet.dart";
 import "../widgets/catalog_pager.dart";
+import "../widgets/change_password_dialog.dart";
+import "../widgets/edit_name_dialog.dart";
 import "../widgets/guest_prompt_sheet.dart";
 import "../widgets/home_header.dart";
 import "../widgets/section_label.dart";
@@ -59,11 +61,14 @@ class CatalogPage extends StatefulWidget {
     this.onAvatarChanged,
     this.onUploadAvatar,
     this.onDeleteAvatar,
+    this.onUpdateName,
+    this.onChangePassword,
     this.onLoginTap,
     this.onLogout,
     this.onBorrow,
     this.loansFetcher,
     this.onReturnLoan,
+    this.onRenewLoan,
     this.pagedFetcher,
     this.filteredBooksFetcher,
     this.filteredPagedBooksFetcher,
@@ -81,11 +86,14 @@ class CatalogPage extends StatefulWidget {
   final Future<void> Function(String? path)? onAvatarChanged;
   final Future<void> Function(String dataUrl)? onUploadAvatar;
   final Future<void> Function()? onDeleteAvatar;
+  final Future<void> Function(String name)? onUpdateName;
+  final PasswordChanger? onChangePassword;
   final VoidCallback? onLoginTap;
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
+  final LoanRenewer? onRenewLoan;
   final PagedBooksFetcher? pagedFetcher;
   final FilteredBooksFetcher? filteredBooksFetcher;
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
@@ -161,6 +169,35 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<void> _returnLoanFromShell(Loan loan) async {
     final returner = widget.onReturnLoan;
     if (returner != null) await returner(loan);
+  }
+
+  Future<void> _editName() async {
+    final updater = widget.onUpdateName;
+    if (updater == null) return;
+    final saved = await EditNameDialog.show(
+      context,
+      initialName: widget.userName?.trim() ?? "",
+      onSave: updater,
+    );
+    if (saved == null || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Nama berhasil diperbarui.")));
+  }
+
+  Future<void> _openChangePassword() async {
+    final changer = widget.onChangePassword;
+    if (changer == null) return;
+    final saved = await ChangePasswordDialog.show(context, onSave: changer);
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Password berhasil diubah.")));
+  }
+
+  Future<void> _renewLoanFromShell(Loan loan) async {
+    final renewer = widget.onRenewLoan;
+    if (renewer != null) await renewer(loan);
   }
 
   void _selectTab(int index) {
@@ -348,6 +385,7 @@ class _CatalogPageState extends State<CatalogPage> {
       onRetry: _reloadLoans,
       onRefresh: _reloadLoans,
       onReturnLoan: _returnLoanFromShell,
+      onRenewLoan: widget.onRenewLoan == null ? null : _renewLoanFromShell,
       onChanged: _reloadLoans,
       onBrowseCatalog: () => _selectTab(0),
     );
@@ -371,6 +409,12 @@ class _CatalogPageState extends State<CatalogPage> {
       returnedCount: returned,
       loansLoading: _loansLoading,
       onChangePhoto: widget.isLoggedIn ? _changeAvatar : null,
+      onEditName: widget.isLoggedIn && widget.onUpdateName != null
+          ? _editName
+          : null,
+      onChangePassword: widget.isLoggedIn && widget.onChangePassword != null
+          ? _openChangePassword
+          : null,
       onOpenLoans: widget.isLoggedIn
           ? () => _selectTab(1)
           : () => _showGuestPrompt(kind: _GuestPromptKind.loans),

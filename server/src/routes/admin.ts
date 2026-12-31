@@ -37,6 +37,42 @@ export function createAdminRouter(deps: {
 
   router.use(requireAuth(deps.jwtSecret), requireRole("ADMIN"));
 
+  router.get("/stats", async (_req, res, next) => {
+    try {
+      const current = now();
+      const [books, loans] = await Promise.all([
+        deps.books.listBooks(""),
+        deps.loans.findAll("all", current),
+      ]);
+      const totalBooks = books.length;
+      const totalCopies = books.reduce((sum, book) => sum + book.copiesTotal, 0);
+      const availableCopies = books.reduce((sum, book) => sum + book.availableCopies, 0);
+      let activeLoans = 0;
+      let overdueLoans = 0;
+      let totalFines = 0;
+      for (const loan of loans) {
+        if (loan.returnedAt === null) {
+          activeLoans += 1;
+          if (loan.dueAt.getTime() < current.getTime()) overdueLoans += 1;
+        } else {
+          totalFines += loan.fineAmount ?? 0;
+        }
+      }
+      res.json({
+        stats: {
+          totalBooks,
+          totalCopies,
+          availableCopies,
+          activeLoans,
+          overdueLoans,
+          totalFines,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post("/books", async (req, res, next) => {
     try {
       const parsed = createBookSchema.safeParse(req.body);

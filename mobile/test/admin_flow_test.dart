@@ -1,8 +1,10 @@
 import "package:bookvault/main.dart";
+import "package:bookvault/models/admin_stats.dart";
 import "package:bookvault/models/book.dart";
 import "package:bookvault/models/loan.dart";
 import "package:bookvault/pages/admin_books_page.dart";
 import "package:bookvault/pages/admin_loans_page.dart";
+import "package:bookvault/pages/admin_page.dart";
 import "package:bookvault/services/token_storage.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -249,5 +251,56 @@ void main() {
     expect(fetchCount, 2);
     expect(find.text("Stok buku diperbarui."), findsOneWidget);
     expect(find.text("Stok: 3/4 tersedia"), findsOneWidget);
+  });
+
+  testWidgets("admin page loads and refreshes stats banner after stock edit", (
+    tester,
+  ) async {
+    var statsCalls = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminPage(
+          booksFetcher: (_) async => const [_book],
+          createBook:
+              ({
+                required title,
+                required author,
+                required genre,
+                required copiesTotal,
+              }) async {},
+          updateBookCopies: (_, _) async {},
+          loansFetcher: (_) async => const [],
+          onForceReturn: (_) async {},
+          statsFetcher: () async {
+            statsCalls += 1;
+            return AdminStats(
+              totalBooks: 1,
+              totalCopies: statsCalls == 1 ? 3 : 4,
+              availableCopies: statsCalls == 1 ? 2 : 3,
+              activeLoans: 1,
+              overdueLoans: 0,
+              totalFines: 0,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("2/3"), findsOneWidget);
+    expect(statsCalls, 1);
+
+    await tester.ensureVisible(find.text("Ubah stok"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Ubah stok"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip("Tambah salinan"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Simpan"));
+    await tester.pumpAndSettle();
+
+    expect(statsCalls, 2);
+    expect(find.text("3/4"), findsOneWidget);
   });
 }
