@@ -405,3 +405,43 @@ describe("admin loans", () => {
     assert.equal(res.status, 404);
   });
 });
+
+describe("admin stats", () => {
+  it("enforces admin auth and returns accurate library totals", async () => {
+    const unauth = await fetch(`${base}/api/admin/stats`);
+    assert.equal(unauth.status, 401);
+
+    const student = await fetch(`${base}/api/admin/stats`, {
+      headers: authHeader(studentToken),
+    });
+    assert.equal(student.status, 403);
+
+    seedLoan("book-1", "student-1", 3); // active on time
+    seedLoan("book-2", "student-1", -2); // active overdue
+    const returned = seedLoan("book-1", "student-1", -4, true);
+    returned.fineAmount = 3000;
+
+    const res = await fetch(`${base}/api/admin/stats`, {
+      headers: authHeader(adminToken),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      stats: {
+        totalBooks: number;
+        totalCopies: number;
+        availableCopies: number;
+        activeLoans: number;
+        overdueLoans: number;
+        totalFines: number;
+      };
+    };
+    assert.deepEqual(body.stats, {
+      totalBooks: 2,
+      totalCopies: 3,
+      availableCopies: 1,
+      activeLoans: 2,
+      overdueLoans: 1,
+      totalFines: 3000,
+    });
+  });
+});
