@@ -5,6 +5,7 @@ import "dart:io";
 import "package:http/http.dart" as http;
 
 import "../config/api_config.dart";
+import "../models/admin_stats.dart";
 import "../models/app_user.dart";
 import "../models/book.dart";
 import "../models/book_filter.dart";
@@ -163,6 +164,44 @@ class ApiClient {
     return _decodeUserResponse(response, "Foto profil gagal dihapus");
   }
 
+  Future<AppUser> updateProfileName(String token, String name) async {
+    final response = await _patch(
+      Uri.parse("$_baseUrl/api/auth/me"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"name": name.trim()}),
+    );
+    return _decodeUserResponse(response, "Nama gagal diperbarui");
+  }
+
+  Future<void> changePassword(
+    String token, {
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await _put(
+      Uri.parse("$_baseUrl/api/auth/password"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({
+        "currentPassword": currentPassword,
+        "newPassword": newPassword,
+      }),
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Password gagal diubah (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
   AppUser _decodeUserResponse(http.Response response, String fallbackMessage) {
     final decoded = _decodeJson(response);
     if (response.statusCode != 200) {
@@ -238,6 +277,22 @@ class ApiClient {
     return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
   }
 
+  Future<Loan> renewLoan(String token, String loanId) async {
+    final response = await _post(
+      Uri.parse("$_baseUrl/api/loans/$loanId/renew"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Perpanjangan gagal (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+    return Loan.fromJson(Map<String, dynamic>.from(decoded["loan"] as Map));
+  }
+
   Future<List<Loan>> fetchMyLoans(String token) async {
     final response = await _get(
       Uri.parse("$_baseUrl/api/loans/me"),
@@ -255,6 +310,23 @@ class ApiClient {
     return rawLoans
         .map((item) => Loan.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
+  }
+
+  Future<AdminStats> fetchAdminStats(String token) async {
+    final response = await _get(
+      Uri.parse("$_baseUrl/api/admin/stats"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode != 200) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Gagal memuat statistik (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+    final rawStats = decoded["stats"] as Map? ?? const {};
+    return AdminStats.fromJson(Map<String, dynamic>.from(rawStats));
   }
 
   Future<List<Loan>> fetchAdminLoans(String token, String status) async {

@@ -12,6 +12,8 @@ export interface UserRepo {
   findByEmail(email: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
   setAvatar(id: string, avatarUrl: string | null): Promise<User>;
+  updateName(id: string, name: string): Promise<User>;
+  updatePassword(id: string, passwordHash: string): Promise<User>;
 }
 
 export const prismaUserRepo: UserRepo = {
@@ -26,5 +28,11 @@ export const prismaUserRepo: UserRepo = {
   },
   async setAvatar(id: string, avatarUrl: string | null) {
     return prisma.user.update({ where: { id }, data: { avatarUrl } });
+  },
+  async updateName(id: string, name: string) {
+    return prisma.user.update({ where: { id }, data: { name } });
+  },
+  async updatePassword(id: string, passwordHash: string) {
+    return prisma.user.update({ where: { id }, data: { passwordHash } });
   },
 };

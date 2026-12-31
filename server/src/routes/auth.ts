@@ -17,6 +17,19 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password wajib diisi."),
 });
 
+const updateNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Nama wajib diisi.")
+    .max(80, "Nama maksimal 80 karakter."),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Password saat ini wajib diisi."),
+  newPassword: z.string().min(8, "Password baru minimal 8 karakter."),
+});
+
 function publicUser(user: User) {
   return {
     id: user.id,
@@ -168,6 +181,55 @@ export function createAuthRouter(
       }
       const updated = await repo.setAvatar(current.id, null);
       res.json({ user: publicUser(updated) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch("/me", authLimiter, requireAuth(jwtSecret), async (req, res, next) => {
+    try {
+      const parsed = updateNameSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
+        return;
+      }
+      const current = req.user ? await repo.findById(req.user.id) : null;
+      if (!current) {
+        res.status(401).json({ error: "Token tidak valid atau kedaluwarsa." });
+        return;
+      }
+      const updated = await repo.updateName(current.id, parsed.data.name);
+      res.json({ user: publicUser(updated) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.put("/password", authLimiter, requireAuth(jwtSecret), async (req, res, next) => {
+    try {
+      const parsed = changePasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
+        return;
+      }
+      const { currentPassword, newPassword } = parsed.data;
+      const current = req.user ? await repo.findById(req.user.id) : null;
+      if (!current) {
+        res.status(401).json({ error: "Token tidak valid atau kedaluwarsa." });
+        return;
+      }
+      const valid = await verifyPassword(currentPassword, current.passwordHash);
+      if (!valid) {
+        res.status(401).json({ error: "Password saat ini salah." });
+        return;
+      }
+      if (currentPassword === newPassword) {
+        res.status(400).json({ error: "Password baru harus berbeda dari password saat ini." });
+        return;
+      }
+      const newHash = await hashPassword(newPassword);
+      await repo.updatePassword(current.id, newHash);
+      res.json({ ok: true });
     } catch (error) {
       next(error);
     }

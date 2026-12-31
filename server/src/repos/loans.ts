@@ -31,6 +31,13 @@ export const prismaLoanRepo: LoanRepo = {
     });
   },
 
+  async updateDueAt(id: string, dueAt: Date) {
+    return prisma.loan.update({
+      where: { id },
+      data: { dueAt },
+    });
+  },
+
   async findAll(status: "all" | "active" | "overdue" | "returned", now: Date) {
     const where =
       status === "active"

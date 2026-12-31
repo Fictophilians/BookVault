@@ -17,15 +17,23 @@ export interface LoanRepo {
   countActiveByUser(userId: string): Promise<number>;
   countActiveByBook(bookId: string): Promise<number>;
   markReturned(id: string, returnedAt: Date, fineAmount: number): Promise<Loan>;
+  updateDueAt(id: string, dueAt: Date): Promise<Loan>;
   findByUser(userId: string): Promise<LoanWithBook[]>;
   findAll(status: AdminLoanStatus, now: Date): Promise<LoanWithBookAndUser[]>;
 }
 
 export const MAX_ACTIVE_LOANS = 3;
 export const LOAN_DURATION_DAYS = 7;
+export const RENEW_DURATION_DAYS = 7;
+export const MAX_TOTAL_LOAN_DAYS = LOAN_DURATION_DAYS + RENEW_DURATION_DAYS;
 export const FINE_PER_DAY_RUPIAH = 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RENEW_TOLERANCE_MS = 60 * 1000;
+
+export function isLoanRenewed(loan: Pick<Loan, "borrowedAt" | "dueAt">): boolean {
+  return loan.dueAt.getTime() - loan.borrowedAt.getTime() >= MAX_TOTAL_LOAN_DAYS * DAY_MS - RENEW_TOLERANCE_MS;
+}
 
 /** Fine in rupiah for a return: Rp1.000 per started day past the due date. */
 export function computeFineAmount(dueAt: Date, returnedAt: Date): number {
@@ -106,6 +114,34 @@ export function createLoansRouter(deps: {
       const returnedAt = now();
       const fineAmount = computeFineAmount(loan.dueAt, returnedAt);
       const updated = await deps.loans.markReturned(loan.id, returnedAt, fineAmount);
+      res.json({ loan: updated });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/:id/renew", async (req, res, next) => {
+    try {
+      const loan = await deps.loans.findById(req.params.id!);
+      if (!loan || loan.userId !== req.user!.id) {
+        res.status(404).json({ error: "Pinjaman tidak ditemukan." });
+        return;
+      }
+      if (loan.returnedAt) {
+        res.status(409).json({ error: "Buku ini sudah dikembalikan." });
+        return;
+      }
+      if (now().getTime() > loan.dueAt.getTime()) {
+        res.status(409).json({ error: "Pinjaman yang sudah terlambat tidak bisa diperpanjang." });
+        return;
+      }
+      if (isLoanRenewed(loan)) {
+        res.status(409).json({ error: "Pinjaman sudah pernah diperpanjang (maksimal 1 kali)." });
+        return;
+      }
+
+      const newDueAt = new Date(loan.dueAt.getTime() + RENEW_DURATION_DAYS * DAY_MS);
+      const updated = await deps.loans.updateDueAt(loan.id, newDueAt);
       res.json({ loan: updated });
     } catch (error) {
       next(error);

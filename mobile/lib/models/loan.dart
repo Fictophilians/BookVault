@@ -25,7 +25,30 @@ class Loan {
   final String borrowerName;
   final String borrowerEmail;
 
+  static const int finePerDayRupiah = 1000;
+  static const int maxTotalLoanDays = 14;
+  // Tolerance keeps a 14-day span from drifting false by sub-minute clock skew.
+  static const Duration _renewedThreshold = Duration(
+    days: maxTotalLoanDays,
+    minutes: -1,
+  );
+
   bool get isActive => returnedAt == null;
+
+  bool get isRenewed => dueAt.difference(borrowedAt) >= _renewedThreshold;
+
+  bool isOverdueAt(DateTime now) => isActive && now.isAfter(dueAt);
+
+  /// Matches the backend rule: Rp1.000 per started day past `dueAt`.
+  int lateDaysAt(DateTime now) {
+    if (!isOverdueAt(now)) return 0;
+    final lateMs = now.difference(dueAt).inMilliseconds;
+    return (lateMs / Duration.millisecondsPerDay).ceil();
+  }
+
+  int runningFineAt(DateTime now) => lateDaysAt(now) * finePerDayRupiah;
+
+  bool canRenewAt(DateTime now) => isActive && !isOverdueAt(now) && !isRenewed;
 
   int daysUntilDue(DateTime now) => dueAt.difference(now).inDays;
 

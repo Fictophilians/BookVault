@@ -13,10 +13,12 @@ class AdminLoansPage extends StatefulWidget {
     super.key,
     required this.fetcher,
     required this.onForceReturn,
+    this.onChanged,
   });
 
   final AdminLoansFetcher fetcher;
   final AdminLoanReturner onForceReturn;
+  final Future<void> Function()? onChanged;
 
   @override
   State<AdminLoansPage> createState() => _AdminLoansPageState();
@@ -91,6 +93,7 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
         const SnackBar(content: Text("Buku berhasil dikembalikan.")),
       );
       await _load();
+      await widget.onChanged?.call();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -99,8 +102,7 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
     }
   }
 
-  bool _isOverdue(Loan loan) =>
-      loan.isActive && DateTime.now().isAfter(loan.dueAt);
+  bool _isOverdue(Loan loan) => loan.isOverdueAt(DateTime.now());
 
   String _statusText(Loan loan) {
     final now = DateTime.now();
@@ -108,9 +110,8 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
       final fine = loan.fineAmount ?? 0;
       return fine > 0 ? "Selesai · Denda Rp$fine" : "Selesai dikembalikan";
     }
-    if (now.isAfter(loan.dueAt)) {
-      final lateDays = (now.difference(loan.dueAt).inHours / 24).ceil();
-      return "Telat $lateDays hari";
+    if (loan.isOverdueAt(now)) {
+      return "Telat ${loan.lateDaysAt(now)} hari";
     }
     return "Batas kembali: ${DateFormat("d MMM yyyy").format(loan.dueAt)}";
   }

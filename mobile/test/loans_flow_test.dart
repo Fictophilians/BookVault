@@ -145,4 +145,52 @@ void main() {
 
     expect(returned?.id, "loan-1");
   });
+
+  testWidgets("my loans page renews an eligible loan and badges renewed loans", (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final freshLoan = Loan(
+      id: "loan-fresh",
+      bookId: "book-1",
+      userId: "user-1",
+      borrowedAt: now.subtract(const Duration(days: 2)),
+      dueAt: now.add(const Duration(days: 5)),
+      bookTitle: "Bumi",
+      bookAuthor: "Tere Liye",
+    );
+    final renewedLoan = Loan(
+      id: "loan-renewed",
+      bookId: "book-2",
+      userId: "user-1",
+      borrowedAt: now.subtract(const Duration(days: 8)),
+      dueAt: now.add(const Duration(days: 6)),
+      bookTitle: "Bulan",
+      bookAuthor: "Tere Liye",
+    );
+    Loan? renewedTarget;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyLoansPage(
+          fetcher: () async => [freshLoan, renewedLoan],
+          onReturn: (_) async {},
+          onRenew: (item) async => renewedTarget = item,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("DIPERPANJANG"), findsOneWidget);
+    expect(find.text("Perpanjang 7 hari"), findsOneWidget);
+
+    await tester.tap(find.text("Perpanjang 7 hari"));
+    await tester.pumpAndSettle();
+    expect(find.text("Perpanjang 7 hari?"), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, "Perpanjang"));
+    await tester.pumpAndSettle();
+
+    expect(renewedTarget?.id, "loan-fresh");
+    expect(find.text("Pinjaman diperpanjang 7 hari."), findsOneWidget);
+  });
 }

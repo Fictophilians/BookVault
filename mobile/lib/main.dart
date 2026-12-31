@@ -27,9 +27,12 @@ class BookVaultApp extends StatefulWidget {
     this.authenticator,
     this.loansFetcher,
     this.loanReturner,
+    this.loanRenewer,
     this.avatarService,
     this.avatarUploader,
     this.avatarDeleter,
+    this.nameUpdater,
+    this.passwordChanger,
     this.pagedBooksFetcher,
     this.filteredBooksFetcher,
     this.filteredPagedBooksFetcher,
@@ -43,9 +46,16 @@ class BookVaultApp extends StatefulWidget {
   final Authenticator? authenticator;
   final Future<List<Loan>> Function()? loansFetcher;
   final Future<void> Function(Loan loan)? loanReturner;
+  final Future<void> Function(Loan loan)? loanRenewer;
   final AvatarService? avatarService;
   final Future<void> Function(String dataUrl)? avatarUploader;
   final Future<void> Function()? avatarDeleter;
+  final Future<void> Function(String name)? nameUpdater;
+  final Future<void> Function({
+    required String currentPassword,
+    required String newPassword,
+  })?
+  passwordChanger;
   final PagedBooksFetcher? pagedBooksFetcher;
   final FilteredBooksFetcher? filteredBooksFetcher;
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
@@ -292,6 +302,13 @@ class _BookVaultAppState extends State<BookVaultApp> {
     return ApiClient().returnLoan(token, loan.id);
   }
 
+  Future<void> _renewLoan(Loan loan) {
+    if (widget.loanRenewer != null) return widget.loanRenewer!(loan);
+    final token = _token;
+    if (token == null) return Future.value();
+    return ApiClient().renewLoan(token, loan.id);
+  }
+
   Future<void> _uploadAvatarToBackend(String dataUrl, {String? token}) async {
     if (widget.avatarUploader != null) {
       await widget.avatarUploader!(dataUrl);
@@ -310,6 +327,43 @@ class _BookVaultAppState extends State<BookVaultApp> {
     final token = _token;
     if (token == null) throw StateError("Sesi tidak ada.");
     await ApiClient().deleteAvatar(token);
+  }
+
+  Future<void> _updateProfileName(String name) async {
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    if (widget.nameUpdater != null) {
+      await widget.nameUpdater!(name);
+    } else {
+      await ApiClient().updateProfileName(token, name);
+    }
+    try {
+      await _tokenStorage.writeName(name);
+    } catch (_) {
+      // Keep the updated name in memory even if secure storage fails.
+    }
+    if (!mounted) return;
+    setState(() => _userName = name);
+  }
+
+  Future<void> _changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final token = _token;
+    if (token == null) throw StateError("Sesi tidak ada.");
+    if (widget.passwordChanger != null) {
+      await widget.passwordChanger!(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return;
+    }
+    await ApiClient().changePassword(
+      token,
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
   }
 
   void _openAdmin() {
@@ -337,6 +391,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
               client.updateAdminBookCopies(token, bookId, copiesTotal),
           loansFetcher: (status) => client.fetchAdminLoans(token, status),
           onForceReturn: (loan) => client.forceReturnLoan(token, loan.id),
+          statsFetcher: () => client.fetchAdminStats(token),
         ),
       ),
     );
@@ -423,6 +478,8 @@ class _BookVaultAppState extends State<BookVaultApp> {
       onAvatarChanged: _handleAvatarChanged,
       onUploadAvatar: _uploadAvatarToBackend,
       onDeleteAvatar: _deleteAvatarFromBackend,
+      onUpdateName: _updateProfileName,
+      onChangePassword: _changePassword,
       onLoginTap: _openLogin,
       onLogout: _logout,
       onBorrow: _borrowBook,
@@ -432,6 +489,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
       filteredPagedBooksFetcher: widget.filteredPagedBooksFetcher,
       genresFetcher: widget.genresFetcher,
       onReturnLoan: _returnLoan,
+      onRenewLoan: _renewLoan,
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,
     );

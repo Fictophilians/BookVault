@@ -10,6 +10,7 @@ import "../widgets/vault_page_header.dart";
 
 typedef LoansFetcher = Future<List<Loan>> Function();
 typedef LoanReturner = Future<void> Function(Loan loan);
+typedef LoanRenewer = Future<void> Function(Loan loan);
 
 const _spineColors = [
   BookVaultColors.spineNovel,
@@ -34,19 +35,19 @@ Color _spineFor(String title) {
   return _spineColors[seed % _spineColors.length];
 }
 
-bool _isOverdueNow(Loan loan, DateTime now) =>
-    loan.isActive && now.isAfter(loan.dueAt);
-
-int _lateDays(Loan loan, DateTime now) =>
-    (now.difference(loan.dueAt).inHours / 24).ceil().clamp(1, 1 << 30);
-
 /// Full-page loans screen (kept for standalone use and tests). Inside the
 /// home shell the same body is hosted as the Pinjaman tab via [MyLoansTab].
 class MyLoansPage extends StatefulWidget {
-  const MyLoansPage({super.key, required this.fetcher, required this.onReturn});
+  const MyLoansPage({
+    super.key,
+    required this.fetcher,
+    required this.onReturn,
+    this.onRenew,
+  });
 
   final LoansFetcher fetcher;
   final LoanReturner onReturn;
+  final LoanRenewer? onRenew;
 
   @override
   State<MyLoansPage> createState() => _MyLoansPageState();
@@ -106,6 +107,7 @@ class _MyLoansPageState extends State<MyLoansPage> {
                 onRetry: _load,
                 onRefresh: _load,
                 onReturnLoan: widget.onReturn,
+                onRenewLoan: widget.onRenew,
                 onChanged: _load,
                 showHeader: false,
               ),
@@ -129,6 +131,7 @@ class MyLoansTab extends StatelessWidget {
     required this.onRetry,
     required this.onRefresh,
     required this.onReturnLoan,
+    this.onRenewLoan,
     this.onChanged,
     this.onBrowseCatalog,
     this.showHeader = true,
@@ -140,6 +143,7 @@ class MyLoansTab extends StatelessWidget {
   final VoidCallback onRetry;
   final Future<void> Function() onRefresh;
   final LoanReturner onReturnLoan;
+  final LoanRenewer? onRenewLoan;
   final Future<void> Function()? onChanged;
   final VoidCallback? onBrowseCatalog;
   final bool showHeader;
@@ -178,6 +182,45 @@ class MyLoansTab extends StatelessWidget {
     }
   }
 
+  Future<void> _confirmRenew(BuildContext context, Loan loan) async {
+    final renewer = onRenewLoan;
+    if (renewer == null) return;
+    final nextDue = loan.dueAt.add(const Duration(days: 7));
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Perpanjang 7 hari?"),
+        content: Text(
+          'Batas kembali "${loan.bookTitle}" akan diperpanjang sampai ${DateFormat("d MMM yyyy").format(nextDue)}. Maksimal 1 kali perpanjangan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text("Batal"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text("Perpanjang"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await renewer(loan);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Pinjaman diperpanjang 7 hari.")),
+      );
+      await onChanged?.call();
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   Widget _summaryChip(String text, {Color color = BookVaultColors.onInk}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -205,8 +248,8 @@ class MyLoansTab extends StatelessWidget {
     final now = DateTime.now();
     final active = loans.where((loan) => loan.isActive).toList()
       ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
-    final overdue = active.where((loan) => _isOverdueNow(loan, now)).toList();
-    final onTime = active.where((loan) => !_isOverdueNow(loan, now)).toList();
+    final overdue = active.where((loan) => loan.isOverdueAt(now)).toList();
+    final onTime = active.where((loan) => !loan.isOverdueAt(now)).toList();
     final returned = loans.where((loan) => !loan.isActive).toList()
       ..sort(
         (a, b) => (b.returnedAt ?? b.dueAt).compareTo(a.returnedAt ?? a.dueAt),
@@ -304,6 +347,9 @@ class MyLoansTab extends StatelessWidget {
                           index: counter++,
                           now: now,
                           onReturn: () => _confirmReturn(context, loan),
+                          onRenew: onRenewLoan == null
+                              ? null
+                              : () => _confirmRenew(context, loan),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -371,16 +417,18 @@ class _LoanCard extends StatelessWidget {
     required this.index,
     required this.now,
     required this.onReturn,
+    this.onRenew,
   });
 
   final Loan loan;
   final int index;
   final DateTime now;
   final VoidCallback? onReturn;
+  final VoidCallback? onRenew;
 
   @override
   Widget build(BuildContext context) {
-    final overdue = _isOverdueNow(loan, now);
+    final overdue = loan.isOverdueAt(now);
     final fine = loan.fineAmount ?? 0;
     final statusColor = loan.returnedAt != null
         ? (fine > 0 ? BookVaultColors.warning : BookVaultColors.success)
@@ -483,15 +531,44 @@ class _LoanCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   _ProgressBar(loan: loan, now: now, overdue: overdue),
                   const SizedBox(height: 6),
-                  Text(
-                    "Pinjam ${DateFormat("d MMM").format(loan.borrowedAt)} · Batas ${DateFormat("d MMM yyyy").format(loan.dueAt)}",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: bookVaultMono(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        "Pinjam ${DateFormat("d MMM").format(loan.borrowedAt)} · Batas ${DateFormat("d MMM yyyy").format(loan.dueAt)}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: bookVaultMono(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      if (loan.isRenewed)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BookVaultColors.accentSoft,
+                            borderRadius: BorderRadius.circular(
+                              BookVaultRadii.pill,
+                            ),
+                          ),
+                          child: Text(
+                            "DIPERPANJANG",
+                            style: bookVaultMono(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: BookVaultColors.primary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -556,7 +633,7 @@ class _LoanCard extends StatelessWidget {
                 if (overdue) ...[
                   const SizedBox(height: 4),
                   Text(
-                    "Denda berjalan ≈ Rp${_lateDays(loan, now) * 1000}",
+                    "Denda berjalan ≈ Rp${loan.runningFineAt(now)}",
                     style: const TextStyle(
                       color: BookVaultColors.warning,
                       fontSize: 12,
@@ -575,7 +652,7 @@ class _LoanCard extends StatelessWidget {
                       ),
                       child: const Text("Kembalikan sekarang"),
                     )
-                  else
+                  else ...[
                     OutlinedButton(
                       onPressed: onReturn,
                       style: OutlinedButton.styleFrom(
@@ -583,6 +660,18 @@ class _LoanCard extends StatelessWidget {
                       ),
                       child: const Text("Kembalikan"),
                     ),
+                    if (loan.canRenewAt(now) && onRenew != null) ...[
+                      const SizedBox(height: 4),
+                      TextButton.icon(
+                        onPressed: onRenew,
+                        icon: const Icon(Icons.update, size: 18),
+                        label: const Text("Perpanjang 7 hari"),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ],
             ),
@@ -596,8 +685,8 @@ class _LoanCard extends StatelessWidget {
     if (loan.returnedAt != null) {
       return fineText(loan);
     }
-    if (now.isAfter(loan.dueAt)) {
-      return "Telat ${_lateDays(loan, now)} hari · batas ${DateFormat("d MMM yyyy").format(loan.dueAt)}";
+    if (loan.isOverdueAt(now)) {
+      return "Telat ${loan.lateDaysAt(now)} hari · batas ${DateFormat("d MMM yyyy").format(loan.dueAt)}";
     }
     final remaining = loan.dueAt.difference(now).inDays;
     return remaining <= 0
