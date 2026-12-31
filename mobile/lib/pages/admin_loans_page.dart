@@ -13,10 +13,12 @@ class AdminLoansPage extends StatefulWidget {
     super.key,
     required this.fetcher,
     required this.onForceReturn,
+    this.onChanged,
   });
 
   final AdminLoansFetcher fetcher;
   final AdminLoanReturner onForceReturn;
+  final Future<void> Function()? onChanged;
 
   @override
   State<AdminLoansPage> createState() => _AdminLoansPageState();
@@ -91,6 +93,7 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
         const SnackBar(content: Text("Buku berhasil dikembalikan.")),
       );
       await _load();
+      await widget.onChanged?.call();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(

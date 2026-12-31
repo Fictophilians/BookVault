@@ -25,11 +25,13 @@ class AdminBooksPage extends StatefulWidget {
     required this.fetcher,
     required this.onCreate,
     this.onUpdateCopies,
+    this.onChanged,
   });
 
   final BooksFetcher fetcher;
   final CreateBookFn onCreate;
   final UpdateBookCopiesFn? onUpdateCopies;
+  final Future<void> Function()? onChanged;
 
   @override
   State<AdminBooksPage> createState() => _AdminBooksPageState();
@@ -124,6 +126,7 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
         const SnackBar(content: Text("Buku berhasil ditambahkan.")),
       );
       await _load();
+      await widget.onChanged?.call();
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -145,6 +148,7 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
       context,
     ).showSnackBar(const SnackBar(content: Text("Stok buku diperbarui.")));
     await _load();
+    await widget.onChanged?.call();
   }
 
   @override

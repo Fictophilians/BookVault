@@ -391,6 +391,7 @@ class _BookVaultAppState extends State<BookVaultApp> {
               client.updateAdminBookCopies(token, bookId, copiesTotal),
           loansFetcher: (status) => client.fetchAdminLoans(token, status),
           onForceReturn: (loan) => client.forceReturnLoan(token, loan.id),
+          statsFetcher: () => client.fetchAdminStats(token),
         ),
       ),
     );
