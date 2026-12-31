@@ -17,6 +17,14 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password wajib diisi."),
 });
 
+const updateNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Nama wajib diisi.")
+    .max(80, "Nama maksimal 80 karakter."),
+});
+
 function publicUser(user: User) {
   return {
     id: user.id,
@@ -167,6 +175,25 @@ export function createAuthRouter(
         return;
       }
       const updated = await repo.setAvatar(current.id, null);
+      res.json({ user: publicUser(updated) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch("/me", authLimiter, requireAuth(jwtSecret), async (req, res, next) => {
+    try {
+      const parsed = updateNameSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
+        return;
+      }
+      const current = req.user ? await repo.findById(req.user.id) : null;
+      if (!current) {
+        res.status(401).json({ error: "Token tidak valid atau kedaluwarsa." });
+        return;
+      }
+      const updated = await repo.updateName(current.id, parsed.data.name);
       res.json({ user: publicUser(updated) });
     } catch (error) {
       next(error);
