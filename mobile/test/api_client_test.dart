@@ -292,4 +292,30 @@ void main() {
       '{"currentPassword":"old-password","newPassword":"new-password-1"}',
     );
   });
+
+  test("fetchAdminStats sends GET and parses library summary counts", () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          '{"stats":{"totalBooks":30,"totalCopies":64,"availableCopies":58,"activeLoans":6,"overdueLoans":2,"totalFines":5000}}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final stats = await client.fetchAdminStats("admin-tok");
+    expect(captured.method, "GET");
+    expect(captured.url.path, "/api/admin/stats");
+    expect(captured.headers["authorization"], "Bearer admin-tok");
+    expect(stats.totalBooks, 30);
+    expect(stats.totalCopies, 64);
+    expect(stats.availableCopies, 58);
+    expect(stats.activeLoans, 6);
+    expect(stats.overdueLoans, 2);
+    expect(stats.totalFines, 5000);
+  });
 }

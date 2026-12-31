@@ -5,6 +5,7 @@ import "dart:io";
 import "package:http/http.dart" as http;
 
 import "../config/api_config.dart";
+import "../models/admin_stats.dart";
 import "../models/app_user.dart";
 import "../models/book.dart";
 import "../models/book_filter.dart";
@@ -309,6 +310,23 @@ class ApiClient {
     return rawLoans
         .map((item) => Loan.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
+  }
+
+  Future<AdminStats> fetchAdminStats(String token) async {
+    final response = await _get(
+      Uri.parse("$_baseUrl/api/admin/stats"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode != 200) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Gagal memuat statistik (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
+    final rawStats = decoded["stats"] as Map? ?? const {};
+    return AdminStats.fromJson(Map<String, dynamic>.from(rawStats));
   }
 
   Future<List<Loan>> fetchAdminLoans(String token, String status) async {
