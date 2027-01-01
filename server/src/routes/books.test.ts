@@ -122,6 +122,12 @@ const fakeRepo: BookRepo = {
     book.availableCopies = copiesTotal;
     return book;
   },
+  async updateBook() {
+    throw new Error("not used in book tests");
+  },
+  async deleteBook() {
+    throw new Error("not used in book tests");
+  },
 };
 
 const app = express();

@@ -38,6 +38,8 @@ export interface BookRepo {
   findById(id: string): Promise<Book | null>;
   create(data: NewBook): Promise<Book>;
   updateCopies(id: string, copiesTotal: number): Promise<Book>;
+  updateBook(id: string, data: Partial<NewBook>): Promise<Book>;
+  deleteBook(id: string): Promise<void>;
 }
 
 const DEFAULT_PAGE = 1;

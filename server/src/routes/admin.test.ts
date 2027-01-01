@@ -109,6 +109,32 @@ const fakeBooks: BookRepo = {
     book.copiesTotal = copiesTotal;
     return book;
   },
+  async updateBook(id: string, data) {
+    const book = booksState.find((item) => item.id === id);
+    assert.ok(book);
+    if (
+      data.title !== undefined &&
+      booksState.some((other) => other.id !== id && other.title === data.title)
+    ) {
+      const err = new Error("Unique constraint failed") as Error & { code: string };
+      err.code = "P2002";
+      throw err;
+    }
+    if (data.title !== undefined) book.title = data.title;
+    if (data.author !== undefined) book.author = data.author;
+    if (data.genre !== undefined) book.genre = data.genre;
+    if (data.copiesTotal !== undefined) book.copiesTotal = data.copiesTotal;
+    book.updatedAt = new Date(T0);
+    return book;
+  },
+  async deleteBook(id: string) {
+    if (loansState.some((loan) => loan.bookId === id)) {
+      const err = new Error("Foreign key constraint failed") as Error & { code: string };
+      err.code = "P2003";
+      throw err;
+    }
+    booksState = booksState.filter((book) => book.id !== id);
+  },
 };
 
 function seedLoan(bookId: string, userId: string, dueInDays: number, returned = false): Loan {
