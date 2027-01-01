@@ -1,9 +1,12 @@
+import "dart:async";
+
 import "package:flutter/material.dart";
 
 import "../models/book.dart";
 import "../services/api_client.dart";
 import "../theme.dart";
-import "../widgets/book_card.dart";
+import "../widgets/add_book_sheet.dart";
+import "../widgets/admin_book_tile.dart";
 import "../widgets/edit_book_copies_dialog.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
@@ -38,16 +41,13 @@ class AdminBooksPage extends StatefulWidget {
 }
 
 class _AdminBooksPageState extends State<AdminBooksPage> {
-  final _titleController = TextEditingController();
-  final _authorController = TextEditingController();
-  final _genreController = TextEditingController();
-  final _copiesController = TextEditingController(text: "1");
+  final _searchController = TextEditingController();
+  Timer? _debounce;
 
   List<Book> _books = const [];
+  String _query = "";
   bool _loading = true;
   bool _hasError = false;
-  bool _submitting = false;
-  String? _error;
 
   @override
   void initState() {
@@ -57,11 +57,29 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _authorController.dispose();
-    _genreController.dispose();
-    _copiesController.dispose();
+    _debounce?.cancel();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      final trimmed = value.trim();
+      if (trimmed == _query) return;
+      setState(() => _query = trimmed);
+      _load();
+    });
+  }
+
+  void _clearSearch() {
+    _debounce?.cancel();
+    _searchController.clear();
+    if (_query.isEmpty) return;
+    setState(() => _query = "");
+    _load();
   }
 
   Future<void> _load() async {
@@ -70,7 +88,7 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
       _hasError = false;
     });
     try {
-      final books = await widget.fetcher("");
+      final books = await widget.fetcher(_query);
       if (!mounted) return;
       setState(() {
         _books = books;
@@ -86,53 +104,14 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
     }
   }
 
-  Future<void> _submit() async {
-    final title = _titleController.text.trim();
-    final author = _authorController.text.trim();
-    final genre = _genreController.text.trim();
-    final copies = int.tryParse(_copiesController.text.trim());
-
-    final validationError = title.isEmpty
-        ? "Judul wajib diisi."
-        : author.isEmpty
-        ? "Penulis wajib diisi."
-        : genre.isEmpty
-        ? "Genre wajib diisi."
-        : copies == null || copies < 1
-        ? "Jumlah salinan minimal 1."
-        : null;
-    if (validationError != null) {
-      setState(() => _error = validationError);
-      return;
-    }
-
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    try {
-      await widget.onCreate(
-        title: title,
-        author: author,
-        genre: genre,
-        copiesTotal: copies!,
-      );
-      if (!mounted) return;
-      _titleController.clear();
-      _authorController.clear();
-      _genreController.clear();
-      _copiesController.text = "1";
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Buku berhasil ditambahkan.")),
-      );
-      await _load();
-      await widget.onChanged?.call();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
+  Future<void> _openAddBook() async {
+    final created = await AddBookSheet.show(context, onSubmit: widget.onCreate);
+    if (created != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Buku berhasil ditambahkan.")),
+    );
+    await _load();
+    await widget.onChanged?.call();
   }
 
   Future<void> _editCopies(Book book) async {
@@ -155,199 +134,126 @@ class _AdminBooksPageState extends State<AdminBooksPage> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final horizontal = width >= 600 ? 24.0 : 16.0;
+    final wide = width >= 600;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 28),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  "Tambah Buku",
-                  style: bookVaultSerif(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  "Isi data buku untuk menambah koleksi perpustakaan.",
-                  style: TextStyle(
-                    color: BookVaultColors.muted,
-                    fontSize: 13.5,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: BookVaultColors.surface,
-                    border: Border.all(color: BookVaultColors.border),
-                    borderRadius: BorderRadius.circular(BookVaultRadii.card),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: _titleController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: "Judul",
-                          prefixIcon: Icon(Icons.book_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _authorController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: "Penulis",
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _genreController,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: "Genre",
-                                prefixIcon: Icon(Icons.sell_outlined),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          SizedBox(
-                            width: 110,
-                            child: TextField(
-                              controller: _copiesController,
-                              keyboardType: TextInputType.number,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _submit(),
-                              decoration: const InputDecoration(
-                                labelText: "Salinan",
-                                prefixIcon: Icon(Icons.copy_outlined),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 12),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: BookVaultColors.danger,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              height: 1.35,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      FilledButton(
-                        onPressed: _submitting ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        child: _submitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: BookVaultColors.onPrimary,
-                                ),
-                              )
-                            : const Text("Tambah buku"),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SectionLabel(
-                  label: "Katalog",
-                  trailing: _loading || _hasError
-                      ? null
-                      : "${_books.length} judul",
-                ),
-                const SizedBox(height: 12),
-                if (_loading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
-                else if (_hasError)
-                  StatePanel(
-                    icon: Icons.cloud_off_outlined,
-                    iconColor: BookVaultColors.danger,
-                    title: "Katalog tidak bisa dimuat",
-                    message:
-                        "Terjadi masalah saat mengambil data katalog. Coba lagi sebentar.",
-                    action: OutlinedButton(
-                      onPressed: _load,
-                      child: const Text("Coba lagi"),
-                    ),
-                  )
-                else if (_books.isEmpty)
-                  const StatePanel(
-                    icon: Icons.library_books_outlined,
-                    title: "Belum ada buku di katalog.",
-                    message:
-                        "Tambahkan buku lewat formulir di atas untuk mulai mengisi rak.",
-                  )
-                else
-                  for (var i = 0; i < _books.length; i++) ...[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final searchField = TextField(
+      controller: _searchController,
+      onChanged: _onSearchChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: "Cari judul atau penulis...",
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: _searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: "Hapus pencarian",
+                onPressed: _clearSearch,
+                icon: const Icon(Icons.close),
+              ),
+      ),
+    );
+
+    final addButton = FilledButton.icon(
+      onPressed: _openAddBook,
+      icon: const Icon(Icons.add, size: 20),
+      label: const Text("Tambah Buku"),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(44, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+      ),
+    );
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 32),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (wide)
+                    Row(
                       children: [
-                        BookCard(book: _books[i], index: i),
-                        if (widget.onUpdateCopies != null) ...[
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  "Stok: ${_books[i].availableCopies}/${_books[i].copiesTotal} tersedia",
-                                  style: const TextStyle(
-                                    color: BookVaultColors.muted,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => _editCopies(_books[i]),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                label: const Text("Ubah stok"),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        Expanded(child: searchField),
+                        const SizedBox(width: 12),
+                        addButton,
                       ],
-                    ),
+                    )
+                  else ...[
+                    searchField,
                     const SizedBox(height: 12),
+                    addButton,
                   ],
-              ],
+                  const SizedBox(height: 20),
+                  SectionLabel(
+                    label: "Katalog",
+                    trailing: _loading || _hasError
+                        ? null
+                        : "${_books.length} judul",
+                  ),
+                  const SizedBox(height: 14),
+                  if (_loading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  else if (_hasError)
+                    StatePanel(
+                      icon: Icons.cloud_off_outlined,
+                      iconColor: BookVaultColors.danger,
+                      title: "Katalog tidak bisa dimuat",
+                      message:
+                          "Terjadi masalah saat mengambil data katalog. Coba lagi sebentar.",
+                      action: OutlinedButton(
+                        onPressed: _load,
+                        child: const Text("Coba lagi"),
+                      ),
+                    )
+                  else if (_books.isEmpty && _query.isNotEmpty)
+                    StatePanel(
+                      icon: Icons.search_off_outlined,
+                      title: "Tidak ada buku yang cocok",
+                      message: 'Tidak ditemukan hasil untuk "$_query".',
+                      action: OutlinedButton(
+                        onPressed: _clearSearch,
+                        child: const Text("Reset pencarian"),
+                      ),
+                    )
+                  else if (_books.isEmpty)
+                    StatePanel(
+                      icon: Icons.library_books_outlined,
+                      title: "Belum ada buku di katalog.",
+                      message:
+                          "Tekan Tambah Buku untuk mulai mengisi koleksi perpustakaan.",
+                      action: FilledButton.icon(
+                        onPressed: _openAddBook,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text("Tambah Buku"),
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < _books.length; i++) ...[
+                      AdminBookTile(
+                        book: _books[i],
+                        index: i,
+                        onEditCopies: widget.onUpdateCopies == null
+                            ? null
+                            : () => _editCopies(_books[i]),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

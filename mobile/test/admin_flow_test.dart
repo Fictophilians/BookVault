@@ -108,7 +108,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final fields = find.byType(TextField);
+    await tester.tap(find.widgetWithText(FilledButton, "Tambah Buku"));
+    await tester.pumpAndSettle();
+
+    final fields = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
     await tester.enterText(fields.at(0), "Bumi Manusia");
     await tester.enterText(fields.at(1), "Pramoedya Ananta Toer");
     await tester.enterText(fields.at(2), "Novel Sejarah");
@@ -235,7 +241,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text("Stok: 2/3 tersedia"), findsOneWidget);
+    expect(find.text("2/3 tersedia"), findsOneWidget);
 
     await tester.ensureVisible(find.text("Ubah stok"));
     await tester.pumpAndSettle();
@@ -250,7 +256,7 @@ void main() {
     expect(updatedCopies, 4);
     expect(fetchCount, 2);
     expect(find.text("Stok buku diperbarui."), findsOneWidget);
-    expect(find.text("Stok: 3/4 tersedia"), findsOneWidget);
+    expect(find.text("3/4 tersedia"), findsOneWidget);
   });
 
   testWidgets("admin page loads and refreshes stats banner after stock edit", (
@@ -301,6 +307,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(statsCalls, 2);
+    // Scroll the NestedScrollView header back down to verify the refreshed banner.
+    await tester.drag(find.byType(NestedScrollView), const Offset(0, 400));
+    await tester.pumpAndSettle();
     expect(find.text("3/4"), findsOneWidget);
   });
 }
