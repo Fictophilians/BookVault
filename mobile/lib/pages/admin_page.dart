@@ -18,6 +18,8 @@ class AdminPage extends StatefulWidget {
     required this.booksFetcher,
     required this.createBook,
     this.updateBookCopies,
+    this.updateBook,
+    this.deleteBook,
     required this.loansFetcher,
     required this.onForceReturn,
     this.statsFetcher,
@@ -26,6 +28,8 @@ class AdminPage extends StatefulWidget {
   final BooksFetcher booksFetcher;
   final CreateBookFn createBook;
   final UpdateBookCopiesFn? updateBookCopies;
+  final UpdateBookFn? updateBook;
+  final DeleteBookFn? deleteBook;
   final AdminLoansFetcher loansFetcher;
   final AdminLoanReturner onForceReturn;
   final AdminStatsFetcher? statsFetcher;
@@ -111,6 +115,8 @@ class _AdminPageState extends State<AdminPage> {
                   fetcher: widget.booksFetcher,
                   onCreate: widget.createBook,
                   onUpdateCopies: widget.updateBookCopies,
+                  onUpdateBook: widget.updateBook,
+                  onDeleteBook: widget.deleteBook,
                   onChanged: _loadStats,
                 ),
                 AdminLoansPage(
