@@ -386,24 +386,56 @@ class ApiClient {
     String token,
     String bookId,
     int copiesTotal,
-  ) async {
+  ) {
+    return updateAdminBook(token, bookId, copiesTotal: copiesTotal);
+  }
+
+  Future<Book> updateAdminBook(
+    String token,
+    String bookId, {
+    String? title,
+    String? author,
+    String? genre,
+    int? copiesTotal,
+  }) async {
+    final payload = <String, Object>{
+      if (title != null) "title": title.trim(),
+      if (author != null) "author": author.trim(),
+      if (genre != null) "genre": genre.trim(),
+      "copiesTotal": ?copiesTotal,
+    };
     final response = await _patch(
       Uri.parse("$_baseUrl/api/admin/books/$bookId"),
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer $token",
       },
-      body: jsonEncode({"copiesTotal": copiesTotal}),
+      body: jsonEncode(payload),
     );
     final decoded = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         decoded["error"]?.toString() ??
-            "Ubah stok gagal (${response.statusCode})",
+            "Ubah buku gagal (${response.statusCode})",
         statusCode: response.statusCode,
       );
     }
     return Book.fromJson(Map<String, dynamic>.from(decoded["book"] as Map));
+  }
+
+  Future<void> deleteAdminBook(String token, String bookId) async {
+    final response = await _delete(
+      Uri.parse("$_baseUrl/api/admin/books/$bookId"),
+      headers: {"Authorization": "Bearer $token"},
+    );
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        decoded["error"]?.toString() ??
+            "Hapus buku gagal (${response.statusCode})",
+        statusCode: response.statusCode,
+      );
+    }
   }
 
   Future<Loan> forceReturnLoan(String token, String loanId) async {
