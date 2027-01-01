@@ -312,4 +312,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("3/4"), findsOneWidget);
   });
+
+  testWidgets("admin books page searches, edits metadata, and deletes with confirmation", (
+    tester,
+  ) async {
+    final queries = <String>[];
+    String? editedTitle;
+    String? deletedId;
+    var blockDelete = true;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdminBooksPage(
+            fetcher: (query) async {
+              queries.add(query);
+              return const [_book];
+            },
+            onCreate:
+                ({
+                  required title,
+                  required author,
+                  required genre,
+                  required copiesTotal,
+                }) async {},
+            onUpdateBook:
+                (
+                  bookId, {
+                  required title,
+                  required author,
+                  required genre,
+                  required copiesTotal,
+                }) async {
+                  editedTitle = title;
+                },
+            onDeleteBook: (bookId) async {
+              if (blockDelete) {
+                throw Exception("Buku sudah memiliki riwayat pinjaman.");
+              }
+              deletedId = bookId;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), "Laskar");
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(queries.last, "Laskar");
+
+    await tester.ensureVisible(find.text("Edit"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Edit"));
+    await tester.pumpAndSettle();
+    final sheetFields = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(sheetFields.at(0), "Laskar Revisi");
+    await tester.tap(find.text("Simpan perubahan"));
+    await tester.pumpAndSettle();
+    expect(editedTitle, "Laskar Revisi");
+    expect(find.text("Buku berhasil diperbarui."), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip("Hapus buku"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip("Hapus buku"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, "Hapus"));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining("Buku sudah memiliki riwayat pinjaman."),
+      findsOneWidget,
+    );
+    expect(deletedId, isNull);
+
+    blockDelete = false;
+    await tester.tap(find.byTooltip("Hapus buku"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, "Hapus"));
+    await tester.pumpAndSettle();
+    expect(deletedId, _book.id);
+    expect(find.text("Buku berhasil dihapus."), findsOneWidget);
+  });
 }
