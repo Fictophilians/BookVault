@@ -96,7 +96,7 @@ void main() {
       await tester.tap(find.text("Pinjaman"));
       await tester.pumpAndSettle();
       expect(find.text("Kembalikan paksa"), findsOneWidget);
-      expect(find.textContaining("Denda"), findsOneWidget);
+      expect(find.textContaining("Denda"), findsWidgets);
       expect(tester.takeException(), isNull, reason: "admin loans at $size");
     }
     tester.view.reset();

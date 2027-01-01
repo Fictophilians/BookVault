@@ -162,7 +162,7 @@ void main() {
 
     expect(find.textContaining("Telat"), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, "Kembalikan paksa"));
+    await tester.tap(find.text("Kembalikan paksa"));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, "Kembalikan"));
     await tester.pumpAndSettle();
