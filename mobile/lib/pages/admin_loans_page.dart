@@ -32,7 +32,9 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
     ("returned", "Selesai"),
   ];
 
+  final _searchController = TextEditingController();
   List<Loan> _loans = const [];
+  String _query = "";
   bool _loading = true;
   bool _hasError = false;
   String _status = "all";
@@ -41,6 +43,22 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Loan> get _visibleLoans {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _loans;
+    return _loans.where((loan) {
+      return loan.bookTitle.toLowerCase().contains(q) ||
+          loan.borrowerName.toLowerCase().contains(q) ||
+          loan.borrowerEmail.toLowerCase().contains(q);
+    }).toList();
   }
 
   Future<void> _load() async {
@@ -109,6 +127,7 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
     final now = DateTime.now();
     final width = MediaQuery.sizeOf(context).width;
     final horizontal = width >= 600 ? 24.0 : 16.0;
+    final visibleLoans = _visibleLoans;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -122,6 +141,26 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _query = value),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: "Cari peminjam, email, atau judul...",
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: "Hapus pencarian",
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = "");
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
@@ -190,12 +229,26 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
                       message:
                           "Coba pilih filter lain atau tarik ke bawah untuk memuat ulang.",
                     )
+                  else if (visibleLoans.isEmpty)
+                    StatePanel(
+                      icon: Icons.search_off_outlined,
+                      title: "Tidak ada pinjaman yang cocok",
+                      message: 'Tidak ditemukan hasil untuk "${_query.trim()}".',
+                      action: OutlinedButton(
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = "");
+                        },
+                        child: const Text("Reset pencarian"),
+                      ),
+                    )
                   else
-                    for (var i = 0; i < _loans.length; i++) ...[
+                    for (var i = 0; i < visibleLoans.length; i++) ...[
                       AdminLoanTile(
-                        loan: _loans[i],
+                        loan: visibleLoans[i],
                         now: now,
-                        onForceReturn: () => _confirmForceReturn(_loans[i]),
+                        onForceReturn: () =>
+                            _confirmForceReturn(visibleLoans[i]),
                       ),
                       const SizedBox(height: 14),
                     ],
