@@ -362,6 +362,89 @@ describe("admin books", () => {
     assert.equal(body.book.copiesTotal, 0);
     assert.equal(body.book.availableCopies, 0);
   });
+
+  it("edits book metadata, rejects empty body, and rejects duplicate title with 409", async () => {
+    const empty = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({}),
+    });
+    assert.equal(empty.status, 400);
+
+    const dup = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({ title: "Book book-2" }),
+    });
+    assert.equal(dup.status, 409);
+
+    const ok = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({
+        title: "  Laskar Pelangi  ",
+        author: "Andrea Hirata",
+        genre: "Novel",
+      }),
+    });
+    assert.equal(ok.status, 200);
+    const body = (await ok.json()) as {
+      book: { title: string; author: string; genre: string; copiesTotal: number };
+    };
+    assert.equal(body.book.title, "Laskar Pelangi");
+    assert.equal(body.book.author, "Andrea Hirata");
+    assert.equal(body.book.genre, "Novel");
+    assert.equal(body.book.copiesTotal, 2);
+  });
+
+  it("deletes unused books and guards active loans, loan history, missing books, and students", async () => {
+    const student = await fetch(`${base}/api/admin/books/book-2`, {
+      method: "DELETE",
+      headers: authHeader(studentToken),
+    });
+    assert.equal(student.status, 403);
+
+    const missing = await fetch(`${base}/api/admin/books/book-404`, {
+      method: "DELETE",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(missing.status, 404);
+
+    seedLoan("book-1", "student-1", 3);
+    const active = await fetch(`${base}/api/admin/books/book-1`, {
+      method: "DELETE",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(active.status, 409);
+
+    seedLoan("book-2", "student-1", -2, true);
+    const withHistory = await fetch(`${base}/api/admin/books/book-2`, {
+      method: "DELETE",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(withHistory.status, 409);
+
+    const created = await fetch(`${base}/api/admin/books`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(adminToken) },
+      body: JSON.stringify({
+        title: "Buku Sementara",
+        author: "Penulis",
+        genre: "Fantasi",
+        copiesTotal: 1,
+      }),
+    });
+    assert.equal(created.status, 201);
+    const createdId = ((await created.json()) as { book: { id: string } }).book.id;
+
+    const deleted = await fetch(`${base}/api/admin/books/${createdId}`, {
+      method: "DELETE",
+      headers: authHeader(adminToken),
+    });
+    assert.equal(deleted.status, 200);
+    const body = (await deleted.json()) as { ok: boolean; id: string };
+    assert.deepEqual(body, { ok: true, id: createdId });
+  });
 });
 
 describe("admin loans", () => {
