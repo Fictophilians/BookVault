@@ -38,6 +38,15 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+function isForeignKeyViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2003"
+  );
+}
+
 export function createAdminRouter(deps: {
   loans: LoanRepo;
   books: BookRepo;
@@ -147,6 +156,40 @@ export function createAdminRouter(deps: {
       } catch (error) {
         if (isUniqueViolation(error)) {
           res.status(409).json({ error: "Judul buku sudah ada." });
+          return;
+        }
+        throw error;
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete("/books/:id", async (req, res, next) => {
+    try {
+      const book = await deps.books.findById(req.params.id!);
+      if (!book) {
+        res.status(404).json({ error: "Buku tidak ditemukan." });
+        return;
+      }
+
+      const activeLoans = await deps.loans.countActiveByBook(book.id);
+      if (activeLoans > 0) {
+        res.status(409).json({
+          error: `Buku tidak bisa dihapus karena masih ada ${activeLoans} pinjaman aktif.`,
+        });
+        return;
+      }
+
+      try {
+        await deps.books.deleteBook(book.id);
+        res.json({ ok: true, id: book.id });
+      } catch (error) {
+        if (isForeignKeyViolation(error)) {
+          res.status(409).json({
+            error:
+              "Buku tidak bisa dihapus karena sudah memiliki riwayat pinjaman. Ubah stok ke 0 untuk menyembunyikannya.",
+          });
           return;
         }
         throw error;
