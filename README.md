@@ -28,7 +28,11 @@ duplikat pada `POST /api/admin/books` mengembalikan `409 Conflict`. Anggota
 juga dapat memperpanjang pinjaman aktif 1× (+7 hari) via
 `POST /api/loans/:id/renew`, mengubah nama tampilan (`PATCH /api/auth/me`)
 dan password (`PUT /api/auth/password`) dari tab Akun, sementara admin melihat
-ringkasan statistik perpustakaan lewat `GET /api/admin/stats`.
+ringkasan statistik perpustakaan lewat `GET /api/admin/stats`. Panel admin
+kini memakai `NestedScrollView` dengan strip statistik ringkas, pencarian buku
+dan pinjaman, pull-to-refresh, bottom sheet tambah/edit buku
+(`PATCH /api/admin/books/:id`), serta hapus buku tanpa riwayat pinjaman
+(`DELETE /api/admin/books/:id`).
 
 ## Backend
 

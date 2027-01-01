@@ -5,8 +5,8 @@ import "../models/admin_stats.dart";
 import "../theme.dart";
 
 /// Compact editorial summary strip rendered inside the admin panel.
-/// Displays `"—"` placeholders when [stats] is null (loading or fail-soft error)
-/// so admin workflows remain usable.
+/// Uses a single horizontally scrollable row on narrow screens (< 600px) so it
+/// never crowds the catalog/loans list, and five equal columns on wide screens.
 class AdminStatsBanner extends StatelessWidget {
   const AdminStatsBanner({
     super.key,
@@ -65,33 +65,49 @@ class AdminStatsBanner extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 600 ? 5 : 2;
+        final wide = constraints.maxWidth >= 600;
         const spacing = 10.0;
-        final itemWidth =
-            (constraints.maxWidth - (spacing * (columns - 1))) / columns;
+
+        final tiles = [
+          for (final item in items)
+            _StatTile(
+              label: item.label,
+              value: item.value,
+              valueColor: item.color,
+              showAlertIcon: item.accent,
+            ),
+        ];
+
+        final content = wide
+            ? Row(
+                children: [
+                  for (var i = 0; i < tiles.length; i++) ...[
+                    if (i > 0) const SizedBox(width: spacing),
+                    Expanded(child: tiles[i]),
+                  ],
+                ],
+              )
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      if (i > 0) const SizedBox(width: spacing),
+                      SizedBox(
+                        width: i == tiles.length - 1 ? 136 : 112,
+                        child: tiles[i],
+                      ),
+                    ],
+                  ],
+                ),
+              );
 
         return Semantics(
           label: isLoading
               ? "Memuat ringkasan perpustakaan"
               : "Ringkasan statistik perpustakaan",
-          child: Wrap(
-            spacing: spacing,
-            runSpacing: spacing,
-            children: [
-              for (var i = 0; i < items.length; i++)
-                SizedBox(
-                  width: columns == 2 && i == items.length - 1
-                      ? constraints.maxWidth
-                      : itemWidth,
-                  child: _StatTile(
-                    label: items[i].label,
-                    value: items[i].value,
-                    valueColor: items[i].color,
-                    showAlertIcon: items[i].accent,
-                  ),
-                ),
-            ],
-          ),
+          child: content,
         );
       },
     );
@@ -145,7 +161,7 @@ class _StatTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: bookVaultDisplay(
-                    fontSize: 22,
+                    fontSize: 21,
                     color: valueColor,
                     height: 1.05,
                   ),

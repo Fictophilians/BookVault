@@ -168,4 +168,12 @@ export const prismaBookRepo: BookRepo = {
   async updateCopies(id: string, copiesTotal: number) {
     return prisma.book.update({ where: { id }, data: { copiesTotal } });
   },
+
+  async updateBook(id, data) {
+    return prisma.book.update({ where: { id }, data });
+  },
+
+  async deleteBook(id: string) {
+    await prisma.book.delete({ where: { id } });
+  },
 };

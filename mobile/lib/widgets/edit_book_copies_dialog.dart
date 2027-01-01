@@ -84,85 +84,112 @@ class _EditBookCopiesDialogState extends State<EditBookCopiesDialog> {
         .clamp(0, widget.book.copiesTotal);
 
     return AlertDialog(
-      title: const Text("Ubah stok buku"),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.book.title,
-            style: bookVaultSerif(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "${widget.book.availableCopies} tersedia · $activeLoans sedang dipinjam",
-            style: const TextStyle(
-              color: BookVaultColors.muted,
-              fontSize: 13,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              IconButton.outlined(
-                tooltip: "Kurangi salinan",
-                onPressed: _saving ? null : () => _step(-1),
-                icon: const Icon(Icons.remove),
-                style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+      title: Text(
+        "Ubah stok buku",
+        style: bookVaultSerif(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          height: 1.15,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.book.title,
+              style: bookVaultSerif(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  enabled: !_saving,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textAlign: TextAlign.center,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  decoration: const InputDecoration(
-                    labelText: "Total salinan",
+            ),
+            const SizedBox(height: 2),
+            Text(
+              "${widget.book.author} · ${widget.book.genre}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: BookVaultColors.muted,
+                fontSize: 12.5,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              "${widget.book.availableCopies} tersedia · $activeLoans sedang dipinjam",
+              style: const TextStyle(
+                color: BookVaultColors.primary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                IconButton.outlined(
+                  tooltip: "Kurangi salinan",
+                  onPressed: _saving ? null : () => _step(-1),
+                  icon: const Icon(Icons.remove),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    enabled: !_saving,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textAlign: TextAlign.center,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submit(),
+                    decoration: const InputDecoration(
+                      labelText: "Total salinan",
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                IconButton.outlined(
+                  tooltip: "Tambah salinan",
+                  onPressed: _saving ? null : () => _step(1),
+                  icon: const Icon(Icons.add),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: BookVaultColors.danger,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    height: 1.35,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton.outlined(
-                tooltip: "Tambah salinan",
-                onPressed: _saving ? null : () => _step(1),
-                icon: const Icon(Icons.add),
-                style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
-              ),
             ],
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error!,
-                style: const TextStyle(
-                  color: BookVaultColors.danger,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  height: 1.35,
-                ),
-              ),
-            ),
           ],
-        ],
+        ),
       ),
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
           child: const Text("Batal"),
         ),
         FilledButton(
           onPressed: _saving ? null : _submit,
+          style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
           child: _saving
               ? const SizedBox(
                   width: 18,

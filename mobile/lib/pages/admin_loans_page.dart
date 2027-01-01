@@ -1,8 +1,8 @@
 import "package:flutter/material.dart";
-import "package:intl/intl.dart";
 
 import "../models/loan.dart";
 import "../theme.dart";
+import "../widgets/admin_loan_tile.dart";
 import "../widgets/state_panel.dart";
 
 typedef AdminLoansFetcher = Future<List<Loan>> Function(String status);
@@ -32,7 +32,9 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
     ("returned", "Selesai"),
   ];
 
+  final _searchController = TextEditingController();
   List<Loan> _loans = const [];
+  String _query = "";
   bool _loading = true;
   bool _hasError = false;
   String _status = "all";
@@ -41,6 +43,22 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Loan> get _visibleLoans {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _loans;
+    return _loans.where((loan) {
+      return loan.bookTitle.toLowerCase().contains(q) ||
+          loan.borrowerName.toLowerCase().contains(q) ||
+          loan.borrowerEmail.toLowerCase().contains(q);
+    }).toList();
   }
 
   Future<void> _load() async {
@@ -89,212 +107,157 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
     try {
       await widget.onForceReturn(loan);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Buku berhasil dikembalikan.")),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Buku berhasil dikembalikan.")),
+        );
       await _load();
       await widget.onChanged?.call();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.toString())));
     }
-  }
-
-  bool _isOverdue(Loan loan) => loan.isOverdueAt(DateTime.now());
-
-  String _statusText(Loan loan) {
-    final now = DateTime.now();
-    if (loan.returnedAt != null) {
-      final fine = loan.fineAmount ?? 0;
-      return fine > 0 ? "Selesai · Denda Rp$fine" : "Selesai dikembalikan";
-    }
-    if (loan.isOverdueAt(now)) {
-      return "Telat ${loan.lateDaysAt(now)} hari";
-    }
-    return "Batas kembali: ${DateFormat("d MMM yyyy").format(loan.dueAt)}";
-  }
-
-  Color _statusColor(Loan loan) {
-    if (loan.returnedAt != null) {
-      return (loan.fineAmount ?? 0) > 0
-          ? BookVaultColors.warning
-          : BookVaultColors.success;
-    }
-    return _isOverdue(loan) ? BookVaultColors.danger : BookVaultColors.muted;
-  }
-
-  Widget _loanTile(Loan loan) {
-    final overdue = _isOverdue(loan);
-    final statusColor = _statusColor(loan);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: BookVaultColors.surface,
-        border: Border.all(
-          color: overdue ? BookVaultColors.warning : BookVaultColors.border,
-          width: overdue ? 1.5 : 1,
-        ),
-        borderRadius: BorderRadius.circular(BookVaultRadii.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            loan.bookTitle.isEmpty ? "Buku" : loan.bookTitle,
-            style: bookVaultSerif(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            loan.borrowerName.isEmpty
-                ? loan.borrowerEmail
-                : "${loan.borrowerName} · ${loan.borrowerEmail}",
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: BookVaultColors.muted,
-              fontSize: 13,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: statusColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _statusText(loan),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (loan.isActive) ...[
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => _confirmForceReturn(loan),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-              ),
-              child: const Text("Kembalikan paksa"),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
     final width = MediaQuery.sizeOf(context).width;
     final horizontal = width >= 600 ? 24.0 : 16.0;
+    final visibleLoans = _visibleLoans;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 28),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (value, label) in _filters)
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: _status == value,
-                        showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        selectedColor: BookVaultColors.accentSoft,
-                        backgroundColor: BookVaultColors.surface,
-                        side: BorderSide(
-                          color: _status == value
-                              ? BookVaultColors.primary
-                              : BookVaultColors.border,
-                        ),
-                        labelStyle: TextStyle(
-                          color: _status == value
-                              ? BookVaultColors.primary
-                              : BookVaultColors.ink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            BookVaultRadii.pill,
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 32),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _query = value),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: "Cari peminjam, email, atau judul...",
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: "Hapus pencarian",
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = "");
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _filters.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          ChoiceChip(
+                            label: Text(_filters[i].$2),
+                            selected: _status == _filters[i].$1,
+                            showCheckmark: false,
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            selectedColor: BookVaultColors.accentSoft,
+                            backgroundColor: BookVaultColors.surface,
+                            side: BorderSide(
+                              color: _status == _filters[i].$1
+                                  ? BookVaultColors.primary
+                                  : BookVaultColors.border,
+                            ),
+                            labelStyle: TextStyle(
+                              color: _status == _filters[i].$1
+                                  ? BookVaultColors.primary
+                                  : BookVaultColors.ink,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                BookVaultRadii.pill,
+                              ),
+                            ),
+                            onSelected: (selected) {
+                              if (!selected) return;
+                              setState(() => _status = _filters[i].$1);
+                              _load();
+                            },
                           ),
-                        ),
-                        onSelected: (selected) {
-                          if (!selected) return;
-                          setState(() => _status = value);
-                          _load();
-                        },
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (_loading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: CircularProgressIndicator(),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_loading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
-                else if (_hasError)
-                  StatePanel(
-                    icon: Icons.cloud_off_outlined,
-                    iconColor: BookVaultColors.danger,
-                    title: "Pinjaman tidak bisa dimuat",
-                    message:
-                        "Terjadi masalah saat mengambil data pinjaman. Coba lagi sebentar.",
-                    action: OutlinedButton(
-                      onPressed: _load,
-                      child: const Text("Coba lagi"),
-                    ),
-                  )
-                else if (_loans.isEmpty)
-                  const StatePanel(
-                    icon: Icons.receipt_long_outlined,
-                    title: "Tidak ada pinjaman untuk filter ini.",
-                    message:
-                        "Coba pilih filter lain atau muat ulang daftar pinjaman.",
-                  )
-                else
-                  for (var i = 0; i < _loans.length; i++) ...[
-                    _loanTile(_loans[i]),
-                    const SizedBox(height: 12),
-                  ],
-              ],
+                    )
+                  else if (_hasError)
+                    StatePanel(
+                      icon: Icons.cloud_off_outlined,
+                      iconColor: BookVaultColors.danger,
+                      title: "Pinjaman tidak bisa dimuat",
+                      message:
+                          "Terjadi masalah saat mengambil data pinjaman. Coba lagi sebentar.",
+                      action: OutlinedButton(
+                        onPressed: _load,
+                        child: const Text("Coba lagi"),
+                      ),
+                    )
+                  else if (_loans.isEmpty)
+                    const StatePanel(
+                      icon: Icons.receipt_long_outlined,
+                      title: "Tidak ada pinjaman untuk filter ini.",
+                      message:
+                          "Coba pilih filter lain atau tarik ke bawah untuk memuat ulang.",
+                    )
+                  else if (visibleLoans.isEmpty)
+                    StatePanel(
+                      icon: Icons.search_off_outlined,
+                      title: "Tidak ada pinjaman yang cocok",
+                      message: 'Tidak ditemukan hasil untuk "${_query.trim()}".',
+                      action: OutlinedButton(
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = "");
+                        },
+                        child: const Text("Reset pencarian"),
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < visibleLoans.length; i++) ...[
+                      AdminLoanTile(
+                        loan: visibleLoans[i],
+                        now: now,
+                        onForceReturn: () =>
+                            _confirmForceReturn(visibleLoans[i]),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
