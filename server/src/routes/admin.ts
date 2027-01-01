@@ -4,9 +4,21 @@ import { requireAuth, requireRole } from "../middleware/auth.ts";
 import { computeFineAmount, type AdminLoanStatus, type LoanRepo } from "./loans.ts";
 import type { BookRepo } from "./books.ts";
 
-const updateCopiesSchema = z.object({
-  copiesTotal: z.number().int().min(0, "Jumlah salinan tidak boleh negatif."),
-});
+const updateBookSchema = z
+  .object({
+    title: z.string().trim().min(1, "Judul wajib diisi.").optional(),
+    author: z.string().trim().min(1, "Penulis wajib diisi.").optional(),
+    genre: z.string().trim().min(1, "Genre wajib diisi.").optional(),
+    copiesTotal: z.number().int().min(0, "Jumlah salinan tidak boleh negatif.").optional(),
+  })
+  .refine(
+    (data) =>
+      data.title !== undefined ||
+      data.author !== undefined ||
+      data.genre !== undefined ||
+      data.copiesTotal !== undefined,
+    { message: "Tidak ada data buku yang diubah." },
+  );
 
 const createBookSchema = z.object({
   title: z.string().trim().min(1, "Judul wajib diisi."),
@@ -97,7 +109,7 @@ export function createAdminRouter(deps: {
 
   router.patch("/books/:id", async (req, res, next) => {
     try {
-      const parsed = updateCopiesSchema.safeParse(req.body);
+      const parsed = updateBookSchema.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid." });
         return;
@@ -109,15 +121,36 @@ export function createAdminRouter(deps: {
       }
 
       const activeLoans = await deps.loans.countActiveByBook(book.id);
-      if (parsed.data.copiesTotal < activeLoans) {
+      if (parsed.data.copiesTotal !== undefined && parsed.data.copiesTotal < activeLoans) {
         res.status(409).json({
           error: `Jumlah salinan tidak boleh kurang dari ${activeLoans} pinjaman aktif.`,
         });
         return;
       }
 
-      const updated = await deps.books.updateCopies(book.id, parsed.data.copiesTotal);
-      res.json({ book: { ...updated, availableCopies: updated.copiesTotal - activeLoans } });
+      const updateData: {
+        title?: string;
+        author?: string;
+        genre?: string;
+        copiesTotal?: number;
+      } = {};
+      if (parsed.data.title !== undefined) updateData.title = parsed.data.title;
+      if (parsed.data.author !== undefined) updateData.author = parsed.data.author;
+      if (parsed.data.genre !== undefined) updateData.genre = parsed.data.genre;
+      if (parsed.data.copiesTotal !== undefined) {
+        updateData.copiesTotal = parsed.data.copiesTotal;
+      }
+
+      try {
+        const updated = await deps.books.updateBook(book.id, updateData);
+        res.json({ book: { ...updated, availableCopies: updated.copiesTotal - activeLoans } });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          res.status(409).json({ error: "Judul buku sudah ada." });
+          return;
+        }
+        throw error;
+      }
     } catch (error) {
       next(error);
     }
