@@ -73,68 +73,123 @@ class _AdminPageState extends State<AdminPage> {
         length: 2,
         child: Scaffold(
           backgroundColor: BookVaultColors.paper,
-          body: Column(
-            children: [
-              VaultPageHeader(
-                eyebrow: "Kelola Perpustakaan",
-                title: "Panel Admin",
-                subtitle:
-                    "Tambahkan buku baru dan selesaikan pinjaman bermasalah.",
-                bottom: TabBar(
-                  tabs: const [
-                    Tab(text: "Buku"),
-                    Tab(text: "Pinjaman"),
-                  ],
-                  labelColor: BookVaultColors.onInk,
-                  unselectedLabelColor: BookVaultColors.onInkMuted,
-                  labelStyle: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  unselectedLabelStyle: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  indicatorColor: BookVaultColors.brassBright,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  indicatorWeight: 3,
-                  dividerColor: Colors.transparent,
+          body: NestedScrollView(
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              const SliverToBoxAdapter(
+                child: VaultPageHeader(
+                  eyebrow: "Kelola Perpustakaan",
+                  title: "Panel Admin",
+                  subtitle:
+                      "Kelola koleksi buku, stok salinan, dan pinjaman anggota.",
                 ),
               ),
               if (widget.statsFetcher != null)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 0),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
-                      child: AdminStatsBanner(
-                        stats: _stats,
-                        isLoading: _statsLoading,
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 4),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: AdminStatsBanner(
+                          stats: _stats,
+                          isLoading: _statsLoading,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    AdminBooksPage(
-                      fetcher: widget.booksFetcher,
-                      onCreate: widget.createBook,
-                      onUpdateCopies: widget.updateBookCopies,
-                      onChanged: _loadStats,
-                    ),
-                    AdminLoansPage(
-                      fetcher: widget.loansFetcher,
-                      onForceReturn: widget.onForceReturn,
-                      onChanged: _loadStats,
-                    ),
-                  ],
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _PinnedTabBarDelegate(
+                  horizontalPadding: horizontal,
                 ),
               ),
             ],
+            body: TabBarView(
+              children: [
+                AdminBooksPage(
+                  fetcher: widget.booksFetcher,
+                  onCreate: widget.createBook,
+                  onUpdateCopies: widget.updateBookCopies,
+                  onChanged: _loadStats,
+                ),
+                AdminLoansPage(
+                  fetcher: widget.loansFetcher,
+                  onForceReturn: widget.onForceReturn,
+                  onChanged: _loadStats,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _PinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
+  const _PinnedTabBarDelegate({required this.horizontalPadding});
+
+  final double horizontalPadding;
+
+  static const double _height = 52;
+
+  @override
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: BookVaultColors.paper,
+        border: Border(
+          bottom: BorderSide(
+            color: overlapsContent
+                ? BookVaultColors.border
+                : BookVaultColors.border.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: TabBar(
+              tabs: const [
+                Tab(text: "Buku"),
+                Tab(text: "Pinjaman"),
+              ],
+              labelColor: BookVaultColors.primary,
+              unselectedLabelColor: BookVaultColors.muted,
+              labelStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+              unselectedLabelStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+              indicatorColor: BookVaultColors.primary,
+              indicatorSize: TabBarIndicatorSize.label,
+              indicatorWeight: 3,
+              dividerColor: Colors.transparent,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedTabBarDelegate oldDelegate) {
+    return oldDelegate.horizontalPadding != horizontalPadding;
   }
 }
