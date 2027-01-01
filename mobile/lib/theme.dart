@@ -11,6 +11,7 @@ abstract final class BookVaultColors {
   static const onInkMuted = Color(0xFFC7BCAC);
   static const muted = Color(0xFF6E675D);
   static const primary = Color(0xFF0F766E);
+  static const primaryBright = Color(0xFF2DD4BF);
   static const onPrimary = Color(0xFFFFFFFF);
   static const accentSoft = Color(0xFFE9EFEA);
   static const success = Color(0xFF15803D);
