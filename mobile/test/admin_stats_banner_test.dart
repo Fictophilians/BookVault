@@ -64,4 +64,51 @@ void main() {
     expect(find.text("—"), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets("AdminStatsBanner uses horizontal scroll on narrow and row on wide", (
+    tester,
+  ) async {
+    const stats = AdminStats(
+      totalBooks: 12,
+      totalCopies: 30,
+      availableCopies: 24,
+      activeLoans: 6,
+      overdueLoans: 0,
+      totalFines: 0,
+    );
+
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: AdminStatsBanner(stats: stats),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(800, 600);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(24),
+            child: AdminStatsBanner(stats: stats),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

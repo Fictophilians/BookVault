@@ -62,6 +62,12 @@ const fakeBooks: BookRepo = {
   async updateCopies() {
     throw new Error("not used in loan tests");
   },
+  async updateBook() {
+    throw new Error("not used in loan tests");
+  },
+  async deleteBook() {
+    throw new Error("not used in loan tests");
+  },
 };
 
 class FakeLoanRepo implements LoanRepo {

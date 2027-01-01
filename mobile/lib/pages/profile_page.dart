@@ -301,12 +301,18 @@ class ProfileTab extends StatelessWidget {
                                         vertical: 5,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: BookVaultColors.onInk.withValues(
-                                          alpha: 0.10,
-                                        ),
+                                        color: isAdmin
+                                            ? BookVaultColors.onInk.withValues(
+                                                alpha: 0.10,
+                                              )
+                                            : BookVaultColors.primaryBright
+                                                  .withValues(alpha: 0.14),
                                         border: Border.all(
-                                          color: BookVaultColors.onInkMuted
-                                              .withValues(alpha: 0.5),
+                                          color: isAdmin
+                                              ? BookVaultColors.onInkMuted
+                                                    .withValues(alpha: 0.5)
+                                              : BookVaultColors.primaryBright
+                                                    .withValues(alpha: 0.55),
                                         ),
                                         borderRadius: BorderRadius.circular(
                                           BookVaultRadii.pill,
@@ -318,7 +324,9 @@ class ProfileTab extends StatelessWidget {
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: 1.2,
-                                          color: BookVaultColors.brassBright,
+                                          color: isAdmin
+                                              ? BookVaultColors.brassBright
+                                              : BookVaultColors.primaryBright,
                                         ),
                                       ),
                                     ),
@@ -356,7 +364,7 @@ class ProfileTab extends StatelessWidget {
                       Container(
                         width: 48,
                         height: 3,
-                        color: BookVaultColors.brassBright,
+                        color: BookVaultColors.primary,
                       ),
                     ],
                   ),

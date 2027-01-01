@@ -318,4 +318,61 @@ void main() {
     expect(stats.overdueLoans, 2);
     expect(stats.totalFines, 5000);
   });
+
+  test("updateAdminBook sends PATCH metadata and deleteAdminBook sends DELETE", () async {
+    final seen = <http.Request>[];
+    final client = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient((request) async {
+        seen.add(request);
+        if (request.method == "PATCH") {
+          return http.Response(
+            '{"book":{"id":"b1","title":"Baru","author":"Penulis","genre":"Novel","copiesTotal":4,"availableCopies":3}}',
+            200,
+            headers: {"content-type": "application/json"},
+          );
+        }
+        return http.Response(
+          '{"ok":true,"id":"b1"}',
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    );
+
+    final updated = await client.updateAdminBook(
+      "tok",
+      "b1",
+      title: "  Baru  ",
+      author: "Penulis",
+      genre: "Novel",
+      copiesTotal: 4,
+    );
+    expect(updated.title, "Baru");
+    expect(seen[0].method, "PATCH");
+    expect(seen[0].url.path, "/api/admin/books/b1");
+
+    await client.deleteAdminBook("tok", "b1");
+    expect(seen[1].method, "DELETE");
+    expect(seen[1].url.path, "/api/admin/books/b1");
+
+    final conflict = ApiClient(
+      baseUrl: "https://example.invalid",
+      client: MockClient(
+        (_) async => http.Response(
+          '{"error":"Buku tidak bisa dihapus karena sudah memiliki riwayat pinjaman."}',
+          409,
+          headers: {"content-type": "application/json"},
+        ),
+      ),
+    );
+    await expectLater(
+      conflict.deleteAdminBook("tok", "b1"),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, "statusCode", 409)
+            .having((e) => e.message, "message", contains("riwayat pinjaman")),
+      ),
+    );
+  });
 }

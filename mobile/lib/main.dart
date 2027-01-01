@@ -389,6 +389,22 @@ class _BookVaultAppState extends State<BookVaultApp> {
               ),
           updateBookCopies: (bookId, copiesTotal) =>
               client.updateAdminBookCopies(token, bookId, copiesTotal),
+          updateBook:
+              (
+                bookId, {
+                required title,
+                required author,
+                required genre,
+                required copiesTotal,
+              }) => client.updateAdminBook(
+                token,
+                bookId,
+                title: title,
+                author: author,
+                genre: genre,
+                copiesTotal: copiesTotal,
+              ),
+          deleteBook: (bookId) => client.deleteAdminBook(token, bookId),
           loansFetcher: (status) => client.fetchAdminLoans(token, status),
           onForceReturn: (loan) => client.forceReturnLoan(token, loan.id),
           statsFetcher: () => client.fetchAdminStats(token),

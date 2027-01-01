@@ -6,11 +6,14 @@ dan denda Rp1.000 per hari telat, serta panel admin untuk katalog (termasuk
 tambah buku dan ubah jumlah stok salinan via `PATCH /api/admin/books/:id`) dan
 pinjaman bermasalah. Mengetuk kartu buku membuka bottom sheet detail buku sebelum
 meminjam. Pinjaman aktif yang belum telat dapat diperpanjang 1× (+7 hari) lewat
-`POST /api/loans/:id/renew`. Panel admin juga menampilkan ringkasan statistik
-(`AdminStatsBanner` via `GET /api/admin/stats`) yang diperbarui otomatis setiap
-ada perubahan katalog atau pengembalian paksa. Pengguna login dapat mengganti
-nama tampilan (`PATCH /api/auth/me`), password (`PUT /api/auth/password`), serta
-mengganti atau menghapus foto profil dari tab Akun; foto disinkronkan ke backend (`PUT/DELETE /api/auth/avatar`), dicache
+`POST /api/loans/:id/renew`. Panel admin memakai `NestedScrollView` dengan strip
+statistik horizontal (`AdminStatsBanner` via `GET /api/admin/stats`), tab Buku
+yang lega (`AdminBookTile`, `AddBookSheet`, `EditBookSheet`, hapus buku aman via
+`DELETE /api/admin/books/:id`, pencarian & pull-to-refresh), serta tab Pinjaman
+(`AdminLoanTile`, pencarian lokal, strip filter horizontal). Pengguna login dapat
+mengganti nama tampilan (`PATCH /api/auth/me`), password (`PUT /api/auth/password`),
+serta mengganti atau menghapus foto profil dari tab Akun (aksen garis teal utama;
+pill `ADMIN` emas, pill `ANGGOTA`/`TAMU` teal terang `primaryBright`); foto disinkronkan ke backend (`PUT/DELETE /api/auth/avatar`), dicache
 lokal di perangkat, dipulihkan saat login, dan dihapus server-first. Keluar
 selalu lewat dialog konfirmasi.
 
@@ -42,11 +45,12 @@ Nilai `API_BASE_URL` tidak memakai suffix `/api`.
   (tab bergeser, state dipertahankan; tamu menekan Pinjam/Pinjaman mendapat
   guest prompt sheet), Panel Admin.
 - `lib/widgets/` - `BookCard` (cover portrait 2:3), `BookCover`,
-  `BookDetailSheet`, `EditBookCopiesDialog`, `EditNameDialog`,
-  `ChangePasswordDialog`, `AdminStatsBanner`, `CatalogPager`,
-  `AvatarActionSheet`, `GuestPromptSheet`, `HomeHeader`, `AvatarCircle`,
-  `CatalogFilterBar`, `CatalogFilterSheet`, `SectionLabel`, `VaultPageHeader`,
-  `StatePanel`, `BrandMark`, `AvailabilityBadge`.
+  `BookDetailSheet`, `AddBookSheet`, `EditBookSheet`, `EditBookCopiesDialog`,
+  `AdminBookTile`, `AdminLoanTile`, `EditNameDialog`, `ChangePasswordDialog`,
+  `AdminStatsBanner`, `CatalogPager`, `AvatarActionSheet`, `GuestPromptSheet`,
+  `HomeHeader`, `AvatarCircle`, `CatalogFilterBar`, `CatalogFilterSheet`,
+  `SectionLabel`, `VaultPageHeader`, `StatePanel`, `BrandMark`,
+  `AvailabilityBadge`.
 - `lib/models/` - `Book`, `PagedBooks`, `BookFilter` (`BookSort`), `Loan`,
   `AppUser`, `AdminStats`.
 - `lib/services/` - `ApiClient` (HTTP + JWT Bearer, termasuk sinkronisasi foto
