@@ -477,6 +477,10 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
+    final activeBorrowedIds = _loansList
+        .where((loan) => loan.isActive)
+        .map((loan) => loan.bookId)
+        .toSet();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: PopScope(
@@ -511,8 +515,10 @@ class _CatalogPageState extends State<CatalogPage> {
                     book: book,
                   ),
                   onBorrowSuccess: () {
-                    if (_loansLoaded) _reloadLoans();
+                    if (widget.isLoggedIn) _reloadLoans();
                   },
+                  activeBorrowedBookIds: activeBorrowedIds,
+                  onOpenLoans: () => _selectTab(1),
                 ),
               ),
               _KeepAliveTab(child: _buildLoansTab()),
@@ -547,6 +553,8 @@ class _CatalogTab extends StatefulWidget {
     this.onLogout,
     this.onBorrow,
     this.onBorrowSuccess,
+    this.activeBorrowedBookIds = const {},
+    this.onOpenLoans,
   });
 
   final FilteredBooksFetcher fetcher;
@@ -562,6 +570,8 @@ class _CatalogTab extends StatefulWidget {
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;
   final VoidCallback? onBorrowSuccess;
+  final Set<String> activeBorrowedBookIds;
+  final VoidCallback? onOpenLoans;
 
   @override
   State<_CatalogTab> createState() => _CatalogTabState();
@@ -843,13 +853,17 @@ class _CatalogTabState extends State<_CatalogTab> {
       ),
       itemBuilder: (context, index) {
         final book = _books[index];
+        final isBorrowed = widget.activeBorrowedBookIds.contains(book.id);
         return BookCard(
           book: book,
           index: _paged ? (_page - 1) * _pageLimit + index : index,
           fillHeight: true,
+          isBorrowed: isBorrowed,
           onTap: () => BookDetailSheet.show(
             context,
             book: book,
+            isBorrowed: isBorrowed,
+            onOpenLoans: widget.onOpenLoans,
             onBorrowTap: widget.onBorrow == null
                 ? null
                 : () => _confirmBorrow(book),
