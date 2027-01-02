@@ -509,6 +509,8 @@ class _CatalogPageState extends State<CatalogPage> {
       onOpenLoans: widget.isLoggedIn
           ? () => _selectTab(1)
           : () => _showGuestPrompt(kind: _GuestPromptKind.loans),
+      savedCount: _savedBooks.length,
+      onOpenSavedBooks: _openSavedBooks,
       onOpenAdmin: widget.onOpenAdmin,
       onLoginTap: widget.onLoginTap,
       onLogout: _confirmLogout,

@@ -46,6 +46,8 @@ class ProfileTab extends StatelessWidget {
     required this.returnedCount,
     required this.loansLoading,
     required this.onOpenLoans,
+    this.savedCount = 0,
+    this.onOpenSavedBooks,
     this.avatarPath,
     this.onChangePhoto,
     this.onEditName,
@@ -64,6 +66,8 @@ class ProfileTab extends StatelessWidget {
   final int returnedCount;
   final bool loansLoading;
   final VoidCallback onOpenLoans;
+  final int savedCount;
+  final VoidCallback? onOpenSavedBooks;
   final String? avatarPath;
   final VoidCallback? onChangePhoto;
   final VoidCallback? onEditName;
@@ -447,6 +451,17 @@ class ProfileTab extends StatelessWidget {
                             : "Masuk untuk melihat pinjamanmu",
                         onTap: onOpenLoans,
                       ),
+                      if (onOpenSavedBooks != null) ...[
+                        const SizedBox(height: 10),
+                        _ProfileAction(
+                          icon: Icons.bookmark_outline,
+                          title: "Disimpan",
+                          subtitle: savedCount > 0
+                              ? "$savedCount buku tersimpan"
+                              : "Simpan buku untuk dibaca nanti",
+                          onTap: onOpenSavedBooks!,
+                        ),
+                      ],
                       if (isAdmin && onOpenAdmin != null) ...[
                         const SizedBox(height: 10),
                         _ProfileAction(
