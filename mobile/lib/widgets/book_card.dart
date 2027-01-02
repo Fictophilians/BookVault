@@ -14,6 +14,7 @@ class BookCard extends StatelessWidget {
     this.index,
     this.onTap,
     this.onBorrowTap,
+    this.isBorrowed = false,
     this.fillHeight = false,
   });
 
@@ -26,6 +27,9 @@ class BookCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onBorrowTap;
 
+  /// True when the signed-in member already has an active loan for this book.
+  final bool isBorrowed;
+
   /// Stretch to a bounded parent (grid cell) and pin the action to the bottom.
   final bool fillHeight;
 
@@ -34,14 +38,33 @@ class BookCard extends StatelessWidget {
     final indexLabel = index == null
         ? null
         : (index! + 1).toString().padLeft(2, "0");
-    final borrowButton = FilledButton(
-      onPressed: book.isAvailable ? onBorrowTap : null,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(44),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-      ),
-      child: const Text("Pinjam"),
-    );
+    final borrowButton = isBorrowed
+        ? OutlinedButton.icon(
+            onPressed: null,
+            icon: const Icon(
+              Icons.check_circle_outline,
+              size: 16,
+              color: BookVaultColors.primary,
+            ),
+            label: const Text(
+              "Dipinjam",
+              style: TextStyle(color: BookVaultColors.primary),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              side: const BorderSide(color: BookVaultColors.primary),
+              backgroundColor: BookVaultColors.accentSoft,
+            ),
+          )
+        : FilledButton(
+            onPressed: book.isAvailable ? onBorrowTap : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: const Text("Pinjam"),
+          );
 
     final cardContent = Padding(
       padding: const EdgeInsets.all(12),
@@ -118,9 +141,14 @@ class BookCard extends StatelessWidget {
               height: 1.3,
             ),
           ),
-          if (onBorrowTap != null) ...[
+          if (onBorrowTap != null || isBorrowed) ...[
             if (fillHeight) const Spacer() else const SizedBox(height: 10),
-            if (book.isAvailable)
+            if (isBorrowed)
+              Tooltip(
+                message: "Buku ini sedang kamu pinjam",
+                child: borrowButton,
+              )
+            else if (book.isAvailable)
               borrowButton
             else
               Tooltip(
