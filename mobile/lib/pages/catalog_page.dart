@@ -15,6 +15,7 @@ import "../widgets/book_detail_sheet.dart";
 import "../widgets/catalog_filter_bar.dart";
 import "../widgets/catalog_filter_sheet.dart";
 import "../widgets/catalog_pager.dart";
+import "../widgets/catalog_skeleton_card.dart";
 import "../widgets/change_password_dialog.dart";
 import "../widgets/edit_name_dialog.dart";
 import "../widgets/guest_prompt_sheet.dart";
@@ -771,13 +772,7 @@ class _CatalogTabState extends State<_CatalogTab> {
         crossAxisSpacing: 12,
         mainAxisExtent: 336,
       ),
-      itemBuilder: (context, index) => Container(
-        decoration: BoxDecoration(
-          color: BookVaultColors.surface,
-          border: Border.all(color: BookVaultColors.border),
-          borderRadius: BorderRadius.circular(BookVaultRadii.card),
-        ),
-      ),
+      itemBuilder: (context, index) => const CatalogSkeletonCard(),
     );
   }
 
@@ -882,10 +877,18 @@ class _CatalogTabState extends State<_CatalogTab> {
         final topInset = MediaQuery.paddingOf(context).top;
         return Stack(
           children: [
-            ListView(
-              controller: _scrollController,
-              padding: EdgeInsets.zero,
-              children: [
+            RefreshIndicator(
+              onRefresh: () async {
+                await Future.wait([
+                  _load(_searchController.text, _paged ? _page : 1),
+                  _loadGenres(),
+                ]);
+              },
+              child: ListView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
                 HomeHeader(
                   greetingName: widget.greetingName,
                   avatarPath: widget.avatarPath,
@@ -973,6 +976,7 @@ class _CatalogTabState extends State<_CatalogTab> {
                   ),
                 ),
               ],
+            ),
             ),
             if (topInset > 0)
               Positioned(
