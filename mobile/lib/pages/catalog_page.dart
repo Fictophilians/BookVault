@@ -569,6 +569,11 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final activeLoansCount = _loansList.where((loan) => loan.isActive).length;
+    final overdueLoansCount = _loansList
+        .where((loan) => loan.isOverdueAt(now))
+        .length;
     final activeBorrowedIds = _loansList
         .where((loan) => loan.isActive)
         .map((loan) => loan.bookId)
@@ -624,6 +629,8 @@ class _CatalogPageState extends State<CatalogPage> {
           bottomNavigationBar: _HomeBottomNav(
             selectedIndex: _selectedTab,
             onSelected: _onNavSelected,
+            activeLoansCount: activeLoansCount,
+            hasOverdueLoans: overdueLoansCount > 0,
           ),
         ),
       ),
@@ -1123,10 +1130,30 @@ class _CatalogTabState extends State<_CatalogTab> {
 }
 
 class _HomeBottomNav extends StatelessWidget {
-  const _HomeBottomNav({required this.selectedIndex, required this.onSelected});
+  const _HomeBottomNav({
+    required this.selectedIndex,
+    required this.onSelected,
+    this.activeLoansCount = 0,
+    this.hasOverdueLoans = false,
+  });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final int activeLoansCount;
+  final bool hasOverdueLoans;
+
+  Widget _loansIcon({required bool selected}) {
+    final icon = Icon(selected ? Icons.menu_book : Icons.menu_book_outlined);
+    if (activeLoansCount <= 0) return icon;
+    return Badge.count(
+      count: activeLoansCount,
+      backgroundColor: hasOverdueLoans
+          ? BookVaultColors.danger
+          : BookVaultColors.primary,
+      textColor: BookVaultColors.onPrimary,
+      child: icon,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1138,18 +1165,18 @@ class _HomeBottomNav extends StatelessWidget {
       child: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: onSelected,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: "Beranda",
           ),
           NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
+            icon: _loansIcon(selected: false),
+            selectedIcon: _loansIcon(selected: true),
             label: "Pinjaman",
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: "Akun",
