@@ -8,6 +8,7 @@ import "../models/book_filter.dart";
 import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../services/avatar_service.dart";
+import "../services/bookmark_storage.dart";
 import "../theme.dart";
 import "../widgets/avatar_action_sheet.dart";
 import "../widgets/book_card.dart";
@@ -15,10 +16,12 @@ import "../widgets/book_detail_sheet.dart";
 import "../widgets/catalog_filter_bar.dart";
 import "../widgets/catalog_filter_sheet.dart";
 import "../widgets/catalog_pager.dart";
+import "../widgets/catalog_skeleton_card.dart";
 import "../widgets/change_password_dialog.dart";
 import "../widgets/edit_name_dialog.dart";
 import "../widgets/guest_prompt_sheet.dart";
 import "../widgets/home_header.dart";
+import "../widgets/saved_books_sheet.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 import "my_loans_page.dart";
@@ -69,6 +72,8 @@ class CatalogPage extends StatefulWidget {
     this.loansFetcher,
     this.onReturnLoan,
     this.onRenewLoan,
+    this.bookmarkStorage,
+    this.bookmarkOwnerKey = "guest",
     this.pagedFetcher,
     this.filteredBooksFetcher,
     this.filteredPagedBooksFetcher,
@@ -94,6 +99,8 @@ class CatalogPage extends StatefulWidget {
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
   final LoanRenewer? onRenewLoan;
+  final BookmarkStorage? bookmarkStorage;
+  final String bookmarkOwnerKey;
   final PagedBooksFetcher? pagedFetcher;
   final FilteredBooksFetcher? filteredBooksFetcher;
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
@@ -110,9 +117,93 @@ class _CatalogPageState extends State<CatalogPage> {
   int _selectedTab = 0;
 
   List<Loan> _loansList = const [];
+  List<Book> _savedBooks = const [];
   bool _loansLoading = false;
   bool _loansError = false;
   bool _loansLoaded = false;
+
+  late final BookmarkStorage _bookmarkStorage =
+      widget.bookmarkStorage ?? BookmarkStorage();
+
+  Set<String> get _savedBookIds => _savedBooks.map((book) => book.id).toSet();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedBooks();
+  }
+
+  @override
+  void didUpdateWidget(covariant CatalogPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bookmarkOwnerKey != widget.bookmarkOwnerKey) {
+      _loadSavedBooks();
+    }
+  }
+
+  Future<void> _loadSavedBooks() async {
+    try {
+      final books = await _bookmarkStorage.readAll(widget.bookmarkOwnerKey);
+      if (!mounted) return;
+      setState(() => _savedBooks = books);
+    } catch (_) {
+      // Fail-soft when storage is unavailable (e.g. widget tests).
+    }
+  }
+
+  Future<void> _toggleBookmark(Book book) async {
+    final wasSaved = _savedBookIds.contains(book.id);
+    List<Book> next;
+    try {
+      next = await _bookmarkStorage.toggle(widget.bookmarkOwnerKey, book);
+    } catch (_) {
+      final copy = List<Book>.from(_savedBooks);
+      if (wasSaved) {
+        copy.removeWhere((item) => item.id == book.id);
+      } else {
+        copy.insert(0, book);
+      }
+      next = copy;
+    }
+    if (!mounted) return;
+    setState(() => _savedBooks = next);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            wasSaved ? "Dihapus dari daftar simpan." : "Buku disimpan.",
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openSavedBooks() {
+    return SavedBooksSheet.show(
+      context,
+      books: _savedBooks,
+      onRemove: (book) => _toggleBookmark(book),
+      onOpenBook: (book) => BookDetailSheet.show(
+        context,
+        book: book,
+        isBorrowed: _loansList.any(
+          (loan) => loan.isActive && loan.bookId == book.id,
+        ),
+        isBookmarked: _savedBookIds.contains(book.id),
+        onBookmarkTap: () => _toggleBookmark(book),
+        onOpenLoans: () => _selectTab(1),
+        onBorrowTap: widget.onBorrow == null
+            ? null
+            : () {
+                if (!widget.isLoggedIn) {
+                  _showGuestPrompt(kind: _GuestPromptKind.borrow, book: book);
+                } else {
+                  widget.onBorrow!(book);
+                }
+              },
+      ),
+    );
+  }
 
   String get _greetingName {
     final name = widget.userName?.trim();
@@ -418,6 +509,8 @@ class _CatalogPageState extends State<CatalogPage> {
       onOpenLoans: widget.isLoggedIn
           ? () => _selectTab(1)
           : () => _showGuestPrompt(kind: _GuestPromptKind.loans),
+      savedCount: _savedBooks.length,
+      onOpenSavedBooks: _openSavedBooks,
       onOpenAdmin: widget.onOpenAdmin,
       onLoginTap: widget.onLoginTap,
       onLogout: _confirmLogout,
@@ -476,6 +569,15 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final activeLoansCount = _loansList.where((loan) => loan.isActive).length;
+    final overdueLoansCount = _loansList
+        .where((loan) => loan.isOverdueAt(now))
+        .length;
+    final activeBorrowedIds = _loansList
+        .where((loan) => loan.isActive)
+        .map((loan) => loan.bookId)
+        .toSet();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: PopScope(
@@ -510,8 +612,14 @@ class _CatalogPageState extends State<CatalogPage> {
                     book: book,
                   ),
                   onBorrowSuccess: () {
-                    if (_loansLoaded) _reloadLoans();
+                    if (widget.isLoggedIn) _reloadLoans();
                   },
+                  activeBorrowedBookIds: activeBorrowedIds,
+                  bookmarkedBookIds: _savedBookIds,
+                  onToggleBookmark: _toggleBookmark,
+                  onOpenSavedBooks: _openSavedBooks,
+                  savedCount: _savedBooks.length,
+                  onOpenLoans: () => _selectTab(1),
                 ),
               ),
               _KeepAliveTab(child: _buildLoansTab()),
@@ -521,6 +629,8 @@ class _CatalogPageState extends State<CatalogPage> {
           bottomNavigationBar: _HomeBottomNav(
             selectedIndex: _selectedTab,
             onSelected: _onNavSelected,
+            activeLoansCount: activeLoansCount,
+            hasOverdueLoans: overdueLoansCount > 0,
           ),
         ),
       ),
@@ -546,6 +656,12 @@ class _CatalogTab extends StatefulWidget {
     this.onLogout,
     this.onBorrow,
     this.onBorrowSuccess,
+    this.activeBorrowedBookIds = const {},
+    this.bookmarkedBookIds = const {},
+    this.onToggleBookmark,
+    this.onOpenSavedBooks,
+    this.savedCount = 0,
+    this.onOpenLoans,
   });
 
   final FilteredBooksFetcher fetcher;
@@ -561,6 +677,12 @@ class _CatalogTab extends StatefulWidget {
   final VoidCallback? onLogout;
   final Future<void> Function(Book book)? onBorrow;
   final VoidCallback? onBorrowSuccess;
+  final Set<String> activeBorrowedBookIds;
+  final Set<String> bookmarkedBookIds;
+  final ValueChanged<Book>? onToggleBookmark;
+  final VoidCallback? onOpenSavedBooks;
+  final int savedCount;
+  final VoidCallback? onOpenLoans;
 
   @override
   State<_CatalogTab> createState() => _CatalogTabState();
@@ -771,13 +893,7 @@ class _CatalogTabState extends State<_CatalogTab> {
         crossAxisSpacing: 12,
         mainAxisExtent: 336,
       ),
-      itemBuilder: (context, index) => Container(
-        decoration: BoxDecoration(
-          color: BookVaultColors.surface,
-          border: Border.all(color: BookVaultColors.border),
-          borderRadius: BorderRadius.circular(BookVaultRadii.card),
-        ),
-      ),
+      itemBuilder: (context, index) => const CatalogSkeletonCard(),
     );
   }
 
@@ -848,13 +964,26 @@ class _CatalogTabState extends State<_CatalogTab> {
       ),
       itemBuilder: (context, index) {
         final book = _books[index];
+        final isBorrowed = widget.activeBorrowedBookIds.contains(book.id);
+        final isBookmarked = widget.bookmarkedBookIds.contains(book.id);
         return BookCard(
           book: book,
           index: _paged ? (_page - 1) * _pageLimit + index : index,
           fillHeight: true,
+          isBorrowed: isBorrowed,
+          isBookmarked: isBookmarked,
+          onBookmarkTap: widget.onToggleBookmark == null
+              ? null
+              : () => widget.onToggleBookmark!(book),
           onTap: () => BookDetailSheet.show(
             context,
             book: book,
+            isBorrowed: isBorrowed,
+            isBookmarked: isBookmarked,
+            onBookmarkTap: widget.onToggleBookmark == null
+                ? null
+                : () => widget.onToggleBookmark!(book),
+            onOpenLoans: widget.onOpenLoans,
             onBorrowTap: widget.onBorrow == null
                 ? null
                 : () => _confirmBorrow(book),
@@ -882,10 +1011,18 @@ class _CatalogTabState extends State<_CatalogTab> {
         final topInset = MediaQuery.paddingOf(context).top;
         return Stack(
           children: [
-            ListView(
-              controller: _scrollController,
-              padding: EdgeInsets.zero,
-              children: [
+            RefreshIndicator(
+              onRefresh: () async {
+                await Future.wait([
+                  _load(_searchController.text, _paged ? _page : 1),
+                  _loadGenres(),
+                ]);
+              },
+              child: ListView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
                 HomeHeader(
                   greetingName: widget.greetingName,
                   avatarPath: widget.avatarPath,
@@ -927,6 +1064,38 @@ class _CatalogTabState extends State<_CatalogTab> {
                             onFilterChanged: _applyFilter,
                             onReset: _resetAllFilters,
                           ),
+                          if (widget.savedCount > 0 &&
+                              widget.onOpenSavedBooks != null) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: ActionChip(
+                                avatar: const Icon(
+                                  Icons.bookmark,
+                                  size: 16,
+                                  color: BookVaultColors.primary,
+                                ),
+                                label: Text("Disimpan (${widget.savedCount})"),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                backgroundColor: BookVaultColors.accentSoft,
+                                side: const BorderSide(
+                                  color: BookVaultColors.primary,
+                                ),
+                                labelStyle: const TextStyle(
+                                  color: BookVaultColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    BookVaultRadii.pill,
+                                  ),
+                                ),
+                                onPressed: widget.onOpenSavedBooks,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           SectionLabel(
                             label: "Katalog Buku",
@@ -974,6 +1143,7 @@ class _CatalogTabState extends State<_CatalogTab> {
                 ),
               ],
             ),
+            ),
             if (topInset > 0)
               Positioned(
                 top: 0,
@@ -992,10 +1162,30 @@ class _CatalogTabState extends State<_CatalogTab> {
 }
 
 class _HomeBottomNav extends StatelessWidget {
-  const _HomeBottomNav({required this.selectedIndex, required this.onSelected});
+  const _HomeBottomNav({
+    required this.selectedIndex,
+    required this.onSelected,
+    this.activeLoansCount = 0,
+    this.hasOverdueLoans = false,
+  });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final int activeLoansCount;
+  final bool hasOverdueLoans;
+
+  Widget _loansIcon({required bool selected}) {
+    final icon = Icon(selected ? Icons.menu_book : Icons.menu_book_outlined);
+    if (activeLoansCount <= 0) return icon;
+    return Badge.count(
+      count: activeLoansCount,
+      backgroundColor: hasOverdueLoans
+          ? BookVaultColors.danger
+          : BookVaultColors.primary,
+      textColor: BookVaultColors.onPrimary,
+      child: icon,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1007,18 +1197,18 @@ class _HomeBottomNav extends StatelessWidget {
       child: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: onSelected,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: "Beranda",
           ),
           NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
+            icon: _loansIcon(selected: false),
+            selectedIcon: _loansIcon(selected: true),
             label: "Pinjaman",
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: "Akun",

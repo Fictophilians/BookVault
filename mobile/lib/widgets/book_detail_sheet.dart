@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:flutter/services.dart";
 
 import "../models/book.dart";
 import "../theme.dart";
@@ -13,15 +14,27 @@ class BookDetailSheet extends StatelessWidget {
     super.key,
     required this.book,
     this.onBorrowTap,
+    this.isBorrowed = false,
+    this.onOpenLoans,
+    this.isBookmarked = false,
+    this.onBookmarkTap,
   });
 
   final Book book;
   final VoidCallback? onBorrowTap;
+  final bool isBorrowed;
+  final VoidCallback? onOpenLoans;
+  final bool isBookmarked;
+  final VoidCallback? onBookmarkTap;
 
   static Future<void> show(
     BuildContext context, {
     required Book book,
     VoidCallback? onBorrowTap,
+    bool isBorrowed = false,
+    VoidCallback? onOpenLoans,
+    bool isBookmarked = false,
+    VoidCallback? onBookmarkTap,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -29,14 +42,37 @@ class BookDetailSheet extends StatelessWidget {
       isScrollControlled: true,
       builder: (sheetContext) => BookDetailSheet(
         book: book,
+        isBorrowed: isBorrowed,
+        isBookmarked: isBookmarked,
+        onBookmarkTap: onBookmarkTap == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onBookmarkTap();
+              },
         onBorrowTap: onBorrowTap == null
             ? null
             : () {
                 Navigator.of(sheetContext).pop();
                 onBorrowTap();
               },
+        onOpenLoans: onOpenLoans == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onOpenLoans();
+              },
       ),
     );
+  }
+
+  Future<void> _copyInfo(BuildContext context) async {
+    final info = "${book.title} — ${book.author} (${book.genre})";
+    await Clipboard.setData(ClipboardData(text: info));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text("Info buku disalin.")));
   }
 
   @override
@@ -98,6 +134,42 @@ class BookDetailSheet extends StatelessWidget {
                           AvailabilityBadge(
                             availableCopies: book.availableCopies,
                           ),
+                          if (isBorrowed)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: BookVaultColors.accentSoft,
+                                border: Border.all(
+                                  color: BookVaultColors.primary,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  BookVaultRadii.pill,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_outline,
+                                    size: 13,
+                                    color: BookVaultColors.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "SEDANG DIPINJAM",
+                                    style: bookVaultMono(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.7,
+                                      color: BookVaultColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -194,7 +266,16 @@ class BookDetailSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            if (onBorrowTap != null)
+            if (isBorrowed)
+              FilledButton.icon(
+                onPressed: onOpenLoans,
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+                label: const Text("Lihat di Pinjaman"),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+              )
+            else if (onBorrowTap != null)
               FilledButton(
                 onPressed: book.isAvailable ? onBorrowTap : null,
                 style: FilledButton.styleFrom(
@@ -204,6 +285,45 @@ class BookDetailSheet extends StatelessWidget {
                   book.isAvailable ? "Pinjam buku ini" : "Stok sedang habis",
                 ),
               ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (onBookmarkTap != null) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onBookmarkTap,
+                      icon: Icon(
+                        isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        size: 18,
+                      ),
+                      label: Text(isBookmarked ? "Tersimpan" : "Simpan"),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        foregroundColor: isBookmarked
+                            ? BookVaultColors.primary
+                            : null,
+                        side: isBookmarked
+                            ? const BorderSide(color: BookVaultColors.primary)
+                            : null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _copyInfo(context),
+                    icon: const Icon(Icons.copy_outlined, size: 18),
+                    label: const Text("Salin info"),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

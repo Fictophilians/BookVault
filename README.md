@@ -32,7 +32,11 @@ ringkasan statistik perpustakaan lewat `GET /api/admin/stats`. Panel admin
 kini memakai `NestedScrollView` dengan strip statistik ringkas, pencarian buku
 dan pinjaman, pull-to-refresh, bottom sheet tambah/edit buku
 (`PATCH /api/admin/books/:id`), serta hapus buku tanpa riwayat pinjaman
-(`DELETE /api/admin/books/:id`).
+(`DELETE /api/admin/books/:id`). Di sisi pembaca, katalog kini menampilkan
+skeleton loading beranimasi pulse, pull-to-refresh, status `Dipinjam` untuk buku
+yang sedang aktif dipinjam, aksi `Salin info`, fitur daftar simpan/bookmark
+lokal (`Disimpan` di Beranda & Akun), filter & pencarian pada tab Pinjaman,
+serta badge jumlah pinjaman aktif di navigasi bawah.
 
 ## Backend
 

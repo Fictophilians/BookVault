@@ -68,7 +68,7 @@ void main() {
       expect(find.text("PINJAMAN SAYA"), findsOneWidget);
       expect(find.text("PERLU PERHATIAN"), findsOneWidget);
       expect(find.text("RIWAYAT"), findsOneWidget);
-      expect(find.textContaining("Telat"), findsOneWidget);
+      expect(find.textContaining("Telat"), findsWidgets);
       expect(find.textContaining("Denda"), findsWidgets);
       expect(tester.takeException(), isNull, reason: "loans at $size");
 
