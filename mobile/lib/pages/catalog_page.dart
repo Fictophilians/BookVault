@@ -1064,6 +1064,38 @@ class _CatalogTabState extends State<_CatalogTab> {
                             onFilterChanged: _applyFilter,
                             onReset: _resetAllFilters,
                           ),
+                          if (widget.savedCount > 0 &&
+                              widget.onOpenSavedBooks != null) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: ActionChip(
+                                avatar: const Icon(
+                                  Icons.bookmark,
+                                  size: 16,
+                                  color: BookVaultColors.primary,
+                                ),
+                                label: Text("Disimpan (${widget.savedCount})"),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                backgroundColor: BookVaultColors.accentSoft,
+                                side: const BorderSide(
+                                  color: BookVaultColors.primary,
+                                ),
+                                labelStyle: const TextStyle(
+                                  color: BookVaultColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    BookVaultRadii.pill,
+                                  ),
+                                ),
+                                onPressed: widget.onOpenSavedBooks,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           SectionLabel(
                             label: "Katalog Buku",
