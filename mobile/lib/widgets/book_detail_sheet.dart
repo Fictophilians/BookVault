@@ -16,12 +16,16 @@ class BookDetailSheet extends StatelessWidget {
     this.onBorrowTap,
     this.isBorrowed = false,
     this.onOpenLoans,
+    this.isBookmarked = false,
+    this.onBookmarkTap,
   });
 
   final Book book;
   final VoidCallback? onBorrowTap;
   final bool isBorrowed;
   final VoidCallback? onOpenLoans;
+  final bool isBookmarked;
+  final VoidCallback? onBookmarkTap;
 
   static Future<void> show(
     BuildContext context, {
@@ -29,6 +33,8 @@ class BookDetailSheet extends StatelessWidget {
     VoidCallback? onBorrowTap,
     bool isBorrowed = false,
     VoidCallback? onOpenLoans,
+    bool isBookmarked = false,
+    VoidCallback? onBookmarkTap,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -37,6 +43,13 @@ class BookDetailSheet extends StatelessWidget {
       builder: (sheetContext) => BookDetailSheet(
         book: book,
         isBorrowed: isBorrowed,
+        isBookmarked: isBookmarked,
+        onBookmarkTap: onBookmarkTap == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onBookmarkTap();
+              },
         onBorrowTap: onBorrowTap == null
             ? null
             : () {
@@ -273,13 +286,43 @@ class BookDetailSheet extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => _copyInfo(context),
-              icon: const Icon(Icons.copy_outlined, size: 18),
-              label: const Text("Salin info"),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-              ),
+            Row(
+              children: [
+                if (onBookmarkTap != null) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onBookmarkTap,
+                      icon: Icon(
+                        isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        size: 18,
+                      ),
+                      label: Text(isBookmarked ? "Tersimpan" : "Simpan"),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        foregroundColor: isBookmarked
+                            ? BookVaultColors.primary
+                            : null,
+                        side: isBookmarked
+                            ? const BorderSide(color: BookVaultColors.primary)
+                            : null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _copyInfo(context),
+                    icon: const Icon(Icons.copy_outlined, size: 18),
+                    label: const Text("Salin info"),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 6),
             TextButton(

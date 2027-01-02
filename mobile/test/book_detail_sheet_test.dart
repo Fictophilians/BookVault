@@ -139,4 +139,48 @@ void main() {
     expect(copiedText, "Bumi — Tere Liye (Fantasi)");
     expect(find.text("Info buku disalin."), findsOneWidget);
   });
+
+  testWidgets("BookDetailSheet toggles bookmark button label", (tester) async {
+    var toggled = 0;
+    const book = Book(
+      id: "b4",
+      title: "Hujan",
+      author: "Tere Liye",
+      genre: "Novel",
+      copiesTotal: 2,
+      availableCopies: 1,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBookVaultTheme(),
+        home: Scaffold(
+          body: BookDetailSheet(
+            book: book,
+            isBookmarked: false,
+            onBookmarkTap: () => toggled += 1,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text("Simpan"));
+    await tester.tap(find.text("Simpan"));
+    expect(toggled, 1);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBookVaultTheme(),
+        home: Scaffold(
+          body: BookDetailSheet(
+            book: book,
+            isBookmarked: true,
+            onBookmarkTap: () => toggled += 1,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Tersimpan"), findsOneWidget);
+  });
 }
