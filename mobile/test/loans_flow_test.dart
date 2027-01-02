@@ -193,4 +193,116 @@ void main() {
     expect(renewedTarget?.id, "loan-fresh");
     expect(find.text("Pinjaman diperpanjang 7 hari."), findsOneWidget);
   });
+
+  testWidgets("my loans page filters by status and searches by title/author", (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final overdueLoan = Loan(
+      id: "l-overdue",
+      bookId: "b1",
+      userId: "u1",
+      borrowedAt: now.subtract(const Duration(days: 10)),
+      dueAt: now.subtract(const Duration(days: 3)),
+      bookTitle: "Bumi Manusia",
+      bookAuthor: "Pramoedya",
+    );
+    final returnedLoan = Loan(
+      id: "l-returned",
+      bookId: "b2",
+      userId: "u1",
+      borrowedAt: now.subtract(const Duration(days: 20)),
+      dueAt: now.subtract(const Duration(days: 13)),
+      returnedAt: now.subtract(const Duration(days: 12)),
+      bookTitle: "Laskar Pelangi",
+      bookAuthor: "Andrea Hirata",
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyLoansPage(
+          fetcher: () async => [overdueLoan, returnedLoan],
+          onReturn: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Bumi Manusia"), findsOneWidget);
+    expect(find.text("Laskar Pelangi"), findsOneWidget);
+
+    await tester.tap(find.text("Telat (1)"));
+    await tester.pumpAndSettle();
+    expect(find.text("Bumi Manusia"), findsOneWidget);
+    expect(find.text("Laskar Pelangi"), findsNothing);
+
+    await tester.tap(find.text("Riwayat (1)"));
+    await tester.pumpAndSettle();
+    expect(find.text("Bumi Manusia"), findsNothing);
+    expect(find.text("Laskar Pelangi"), findsOneWidget);
+
+    await tester.tap(find.text("Semua (2)"));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), "Andrea");
+    await tester.pumpAndSettle();
+    expect(find.text("Bumi Manusia"), findsNothing);
+    expect(find.text("Laskar Pelangi"), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), "Tidak Ada");
+    await tester.pumpAndSettle();
+    expect(find.text("Tidak ada pinjaman yang cocok"), findsOneWidget);
+    await tester.tap(find.text("Reset pencarian"));
+    await tester.pumpAndSettle();
+    expect(find.text("Bumi Manusia"), findsOneWidget);
+    expect(find.text("Laskar Pelangi"), findsOneWidget);
+  });
+
+  testWidgets("bottom nav Pinjaman destination shows active count badge", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    const sampleBook = Book(
+      id: "b1",
+      title: "Bumi Manusia",
+      author: "Pramoedya",
+      genre: "Novel",
+      copiesTotal: 3,
+      availableCopies: 2,
+    );
+    await tester.pumpWidget(
+      BookVaultApp(
+        tokenStorage: FakeTokenStorage("tok"),
+        booksFetcher: (_) async => const [sampleBook],
+        pagedBooksFetcher: (q, p, l) async => const PagedBooks(
+          books: [sampleBook],
+          page: 1,
+          limit: 12,
+          total: 1,
+          totalPages: 1,
+        ),
+        genresFetcher: () async => const ["Novel"],
+        loansFetcher: () async => [
+          Loan(
+            id: "l1",
+            bookId: "b1",
+            userId: "u1",
+            borrowedAt: now.subtract(const Duration(days: 10)),
+            dueAt: now.subtract(const Duration(days: 3)),
+            bookTitle: "Bumi Manusia",
+            bookAuthor: "Pramoedya",
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("Pinjaman"));
+    await tester.pumpAndSettle();
+    final badge = tester.widget<Badge>(find.byType(Badge));
+    expect(badge.label, isA<Text>().having((t) => t.data, "count", "1"));
+  });
 }

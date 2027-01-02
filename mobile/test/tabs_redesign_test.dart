@@ -94,7 +94,7 @@ void main() {
     expect(find.text("PERLU PERHATIAN"), findsOneWidget);
     expect(find.text("SEDANG DIBACA"), findsOneWidget);
     expect(find.text("RIWAYAT"), findsOneWidget);
-    expect(find.textContaining("Telat"), findsOneWidget);
+    expect(find.textContaining("Telat"), findsWidgets);
 
     await tester.tap(find.text("Akun"));
     await tester.pumpAndSettle();

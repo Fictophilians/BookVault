@@ -14,6 +14,9 @@ class BookCard extends StatelessWidget {
     this.index,
     this.onTap,
     this.onBorrowTap,
+    this.isBorrowed = false,
+    this.isBookmarked = false,
+    this.onBookmarkTap,
     this.fillHeight = false,
   });
 
@@ -26,6 +29,13 @@ class BookCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onBorrowTap;
 
+  /// True when the signed-in member already has an active loan for this book.
+  final bool isBorrowed;
+
+  /// Optional local bookmark toggle shown alongside the portrait cover.
+  final bool isBookmarked;
+  final VoidCallback? onBookmarkTap;
+
   /// Stretch to a bounded parent (grid cell) and pin the action to the bottom.
   final bool fillHeight;
 
@@ -34,14 +44,33 @@ class BookCard extends StatelessWidget {
     final indexLabel = index == null
         ? null
         : (index! + 1).toString().padLeft(2, "0");
-    final borrowButton = FilledButton(
-      onPressed: book.isAvailable ? onBorrowTap : null,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(44),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-      ),
-      child: const Text("Pinjam"),
-    );
+    final borrowButton = isBorrowed
+        ? OutlinedButton.icon(
+            onPressed: null,
+            icon: const Icon(
+              Icons.check_circle_outline,
+              size: 16,
+              color: BookVaultColors.primary,
+            ),
+            label: const Text(
+              "Dipinjam",
+              style: TextStyle(color: BookVaultColors.primary),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              side: const BorderSide(color: BookVaultColors.primary),
+              backgroundColor: BookVaultColors.accentSoft,
+            ),
+          )
+        : FilledButton(
+            onPressed: book.isAvailable ? onBorrowTap : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: const Text("Pinjam"),
+          );
 
     final cardContent = Padding(
       padding: const EdgeInsets.all(12),
@@ -75,12 +104,41 @@ class BookCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           // Portrait cover like a real book (2:3), centered on the card.
-          Center(
-            child: BookCover(
-              key: const ValueKey("book-cover"),
-              title: book.title,
-              genre: book.genre,
-              width: 88,
+          SizedBox(
+            height: 132,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                BookCover(
+                  key: const ValueKey("book-cover"),
+                  title: book.title,
+                  genre: book.genre,
+                  width: 88,
+                ),
+                if (onBookmarkTap != null)
+                  Positioned(
+                    top: -6,
+                    right: -8,
+                    child: IconButton(
+                      tooltip: isBookmarked ? "Hapus simpanan" : "Simpan buku",
+                      onPressed: onBookmarkTap,
+                      icon: Icon(
+                        isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        size: 20,
+                        color: isBookmarked
+                            ? BookVaultColors.primary
+                            : BookVaultColors.muted,
+                      ),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        maximumSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 10),
@@ -118,9 +176,14 @@ class BookCard extends StatelessWidget {
               height: 1.3,
             ),
           ),
-          if (onBorrowTap != null) ...[
+          if (onBorrowTap != null || isBorrowed) ...[
             if (fillHeight) const Spacer() else const SizedBox(height: 10),
-            if (book.isAvailable)
+            if (isBorrowed)
+              Tooltip(
+                message: "Buku ini sedang kamu pinjam",
+                child: borrowButton,
+              )
+            else if (book.isAvailable)
               borrowButton
             else
               Tooltip(
