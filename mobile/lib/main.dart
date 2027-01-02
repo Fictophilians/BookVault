@@ -10,6 +10,7 @@ import "pages/login_page.dart";
 import "pages/welcome_page.dart";
 import "services/api_client.dart";
 import "services/avatar_service.dart";
+import "services/bookmark_storage.dart";
 import "services/token_storage.dart";
 import "theme.dart";
 import "widgets/brand_mark.dart";
@@ -38,6 +39,7 @@ class BookVaultApp extends StatefulWidget {
     this.filteredPagedBooksFetcher,
     this.genresFetcher,
     this.meFetcher,
+    this.bookmarkStorage,
   });
 
   final BooksFetcher? booksFetcher;
@@ -61,6 +63,7 @@ class BookVaultApp extends StatefulWidget {
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
   final GenresFetcher? genresFetcher;
   final Future<AppUser> Function(String token)? meFetcher;
+  final BookmarkStorage? bookmarkStorage;
 
   @override
   State<BookVaultApp> createState() => _BookVaultAppState();
@@ -70,6 +73,8 @@ class _BookVaultAppState extends State<BookVaultApp> {
   late final TokenStorage _tokenStorage = widget.tokenStorage ?? TokenStorage();
   late final AvatarService _avatarService =
       widget.avatarService ?? LocalAvatarService();
+  late final BookmarkStorage _bookmarkStorage =
+      widget.bookmarkStorage ?? BookmarkStorage();
   final _navigatorKey = GlobalKey<NavigatorState>();
   String? _token;
   String? _role;
@@ -506,6 +511,10 @@ class _BookVaultAppState extends State<BookVaultApp> {
       genresFetcher: widget.genresFetcher,
       onReturnLoan: _returnLoan,
       onRenewLoan: _renewLoan,
+      bookmarkStorage: _bookmarkStorage,
+      bookmarkOwnerKey: _token == null
+          ? "guest"
+          : (_userId ?? _userEmail ?? "member"),
       isAdmin: _role == "ADMIN",
       onOpenAdmin: _openAdmin,
     );

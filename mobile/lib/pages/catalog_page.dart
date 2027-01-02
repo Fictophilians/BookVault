@@ -8,6 +8,7 @@ import "../models/book_filter.dart";
 import "../models/loan.dart";
 import "../services/api_client.dart";
 import "../services/avatar_service.dart";
+import "../services/bookmark_storage.dart";
 import "../theme.dart";
 import "../widgets/avatar_action_sheet.dart";
 import "../widgets/book_card.dart";
@@ -20,6 +21,7 @@ import "../widgets/change_password_dialog.dart";
 import "../widgets/edit_name_dialog.dart";
 import "../widgets/guest_prompt_sheet.dart";
 import "../widgets/home_header.dart";
+import "../widgets/saved_books_sheet.dart";
 import "../widgets/section_label.dart";
 import "../widgets/state_panel.dart";
 import "my_loans_page.dart";
@@ -70,6 +72,8 @@ class CatalogPage extends StatefulWidget {
     this.loansFetcher,
     this.onReturnLoan,
     this.onRenewLoan,
+    this.bookmarkStorage,
+    this.bookmarkOwnerKey = "guest",
     this.pagedFetcher,
     this.filteredBooksFetcher,
     this.filteredPagedBooksFetcher,
@@ -95,6 +99,8 @@ class CatalogPage extends StatefulWidget {
   final LoansFetcher? loansFetcher;
   final LoanReturner? onReturnLoan;
   final LoanRenewer? onRenewLoan;
+  final BookmarkStorage? bookmarkStorage;
+  final String bookmarkOwnerKey;
   final PagedBooksFetcher? pagedFetcher;
   final FilteredBooksFetcher? filteredBooksFetcher;
   final FilteredPagedBooksFetcher? filteredPagedBooksFetcher;
@@ -111,9 +117,93 @@ class _CatalogPageState extends State<CatalogPage> {
   int _selectedTab = 0;
 
   List<Loan> _loansList = const [];
+  List<Book> _savedBooks = const [];
   bool _loansLoading = false;
   bool _loansError = false;
   bool _loansLoaded = false;
+
+  late final BookmarkStorage _bookmarkStorage =
+      widget.bookmarkStorage ?? BookmarkStorage();
+
+  Set<String> get _savedBookIds => _savedBooks.map((book) => book.id).toSet();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedBooks();
+  }
+
+  @override
+  void didUpdateWidget(covariant CatalogPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bookmarkOwnerKey != widget.bookmarkOwnerKey) {
+      _loadSavedBooks();
+    }
+  }
+
+  Future<void> _loadSavedBooks() async {
+    try {
+      final books = await _bookmarkStorage.readAll(widget.bookmarkOwnerKey);
+      if (!mounted) return;
+      setState(() => _savedBooks = books);
+    } catch (_) {
+      // Fail-soft when storage is unavailable (e.g. widget tests).
+    }
+  }
+
+  Future<void> _toggleBookmark(Book book) async {
+    final wasSaved = _savedBookIds.contains(book.id);
+    List<Book> next;
+    try {
+      next = await _bookmarkStorage.toggle(widget.bookmarkOwnerKey, book);
+    } catch (_) {
+      final copy = List<Book>.from(_savedBooks);
+      if (wasSaved) {
+        copy.removeWhere((item) => item.id == book.id);
+      } else {
+        copy.insert(0, book);
+      }
+      next = copy;
+    }
+    if (!mounted) return;
+    setState(() => _savedBooks = next);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            wasSaved ? "Dihapus dari daftar simpan." : "Buku disimpan.",
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openSavedBooks() {
+    return SavedBooksSheet.show(
+      context,
+      books: _savedBooks,
+      onRemove: (book) => _toggleBookmark(book),
+      onOpenBook: (book) => BookDetailSheet.show(
+        context,
+        book: book,
+        isBorrowed: _loansList.any(
+          (loan) => loan.isActive && loan.bookId == book.id,
+        ),
+        isBookmarked: _savedBookIds.contains(book.id),
+        onBookmarkTap: () => _toggleBookmark(book),
+        onOpenLoans: () => _selectTab(1),
+        onBorrowTap: widget.onBorrow == null
+            ? null
+            : () {
+                if (!widget.isLoggedIn) {
+                  _showGuestPrompt(kind: _GuestPromptKind.borrow, book: book);
+                } else {
+                  widget.onBorrow!(book);
+                }
+              },
+      ),
+    );
+  }
 
   String get _greetingName {
     final name = widget.userName?.trim();
@@ -518,6 +608,10 @@ class _CatalogPageState extends State<CatalogPage> {
                     if (widget.isLoggedIn) _reloadLoans();
                   },
                   activeBorrowedBookIds: activeBorrowedIds,
+                  bookmarkedBookIds: _savedBookIds,
+                  onToggleBookmark: _toggleBookmark,
+                  onOpenSavedBooks: _openSavedBooks,
+                  savedCount: _savedBooks.length,
                   onOpenLoans: () => _selectTab(1),
                 ),
               ),
@@ -554,6 +648,10 @@ class _CatalogTab extends StatefulWidget {
     this.onBorrow,
     this.onBorrowSuccess,
     this.activeBorrowedBookIds = const {},
+    this.bookmarkedBookIds = const {},
+    this.onToggleBookmark,
+    this.onOpenSavedBooks,
+    this.savedCount = 0,
     this.onOpenLoans,
   });
 
@@ -571,6 +669,10 @@ class _CatalogTab extends StatefulWidget {
   final Future<void> Function(Book book)? onBorrow;
   final VoidCallback? onBorrowSuccess;
   final Set<String> activeBorrowedBookIds;
+  final Set<String> bookmarkedBookIds;
+  final ValueChanged<Book>? onToggleBookmark;
+  final VoidCallback? onOpenSavedBooks;
+  final int savedCount;
   final VoidCallback? onOpenLoans;
 
   @override
@@ -854,15 +956,24 @@ class _CatalogTabState extends State<_CatalogTab> {
       itemBuilder: (context, index) {
         final book = _books[index];
         final isBorrowed = widget.activeBorrowedBookIds.contains(book.id);
+        final isBookmarked = widget.bookmarkedBookIds.contains(book.id);
         return BookCard(
           book: book,
           index: _paged ? (_page - 1) * _pageLimit + index : index,
           fillHeight: true,
           isBorrowed: isBorrowed,
+          isBookmarked: isBookmarked,
+          onBookmarkTap: widget.onToggleBookmark == null
+              ? null
+              : () => widget.onToggleBookmark!(book),
           onTap: () => BookDetailSheet.show(
             context,
             book: book,
             isBorrowed: isBorrowed,
+            isBookmarked: isBookmarked,
+            onBookmarkTap: widget.onToggleBookmark == null
+                ? null
+                : () => widget.onToggleBookmark!(book),
             onOpenLoans: widget.onOpenLoans,
             onBorrowTap: widget.onBorrow == null
                 ? null
