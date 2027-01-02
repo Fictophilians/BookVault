@@ -119,10 +119,12 @@ class _MyLoansPageState extends State<MyLoansPage> {
   }
 }
 
+enum _LoanStatusFilter { all, active, overdue, returned }
+
 /// Loans body shared by the standalone page and the home-shell Pinjaman tab.
 /// Data is owned by the caller so the tab and the profile statistics stay in
 /// sync without refetching on every tab visit.
-class MyLoansTab extends StatelessWidget {
+class MyLoansTab extends StatefulWidget {
   const MyLoansTab({
     super.key,
     required this.loans,
@@ -147,6 +149,24 @@ class MyLoansTab extends StatelessWidget {
   final Future<void> Function()? onChanged;
   final VoidCallback? onBrowseCatalog;
   final bool showHeader;
+
+  @override
+  State<MyLoansTab> createState() => _MyLoansTabState();
+}
+
+class _MyLoansTabState extends State<MyLoansTab> {
+  _LoanStatusFilter _filter = _LoanStatusFilter.all;
+
+  List<Loan> get loans => widget.loans;
+  bool get isLoading => widget.isLoading;
+  bool get hasError => widget.hasError;
+  VoidCallback get onRetry => widget.onRetry;
+  Future<void> Function() get onRefresh => widget.onRefresh;
+  LoanReturner get onReturnLoan => widget.onReturnLoan;
+  LoanRenewer? get onRenewLoan => widget.onRenewLoan;
+  Future<void> Function()? get onChanged => widget.onChanged;
+  VoidCallback? get onBrowseCatalog => widget.onBrowseCatalog;
+  bool get showHeader => widget.showHeader;
 
   Future<void> _confirmReturn(BuildContext context, Loan loan) async {
     final confirmed = await showDialog<bool>(
@@ -305,12 +325,33 @@ class MyLoansTab extends StatelessWidget {
         ),
       );
     } else {
+      final showOverdue = _filter == _LoanStatusFilter.all ||
+          _filter == _LoanStatusFilter.active ||
+          _filter == _LoanStatusFilter.overdue;
+      final showOnTime = _filter == _LoanStatusFilter.all ||
+          _filter == _LoanStatusFilter.active;
+      final showReturned = _filter == _LoanStatusFilter.all ||
+          _filter == _LoanStatusFilter.returned;
+      final visibleOverdue = showOverdue ? overdue : const <Loan>[];
+      final visibleOnTime = showOnTime ? onTime : const <Loan>[];
+      final visibleReturned = showReturned ? returned : const <Loan>[];
+      final hasVisible = visibleOverdue.isNotEmpty ||
+          visibleOnTime.isNotEmpty ||
+          visibleReturned.isNotEmpty;
+
+      final filterChips = [
+        (_LoanStatusFilter.all, "Semua (${loans.length})"),
+        (_LoanStatusFilter.active, "Aktif (${active.length})"),
+        (_LoanStatusFilter.overdue, "Telat (${overdue.length})"),
+        (_LoanStatusFilter.returned, "Riwayat (${returned.length})"),
+      ];
+
       var counter = 0;
       body = RefreshIndicator(
         onRefresh: onRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 28),
+          padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 28),
           children: [
             Center(
               child: ConstrainedBox(
@@ -318,13 +359,67 @@ class MyLoansTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (overdue.isNotEmpty) ...[
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < filterChips.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            ChoiceChip(
+                              label: Text(filterChips[i].$2),
+                              selected: _filter == filterChips[i].$1,
+                              showCheckmark: false,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              selectedColor: BookVaultColors.accentSoft,
+                              backgroundColor: BookVaultColors.surface,
+                              side: BorderSide(
+                                color: _filter == filterChips[i].$1
+                                    ? BookVaultColors.primary
+                                    : BookVaultColors.border,
+                              ),
+                              labelStyle: TextStyle(
+                                color: _filter == filterChips[i].$1
+                                    ? BookVaultColors.primary
+                                    : BookVaultColors.ink,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  BookVaultRadii.pill,
+                                ),
+                              ),
+                              onSelected: (selected) {
+                                if (!selected) return;
+                                setState(() => _filter = filterChips[i].$1);
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (!hasVisible)
+                      StatePanel(
+                        icon: Icons.filter_list_off,
+                        title: "Tidak ada pinjaman di kategori ini",
+                        message:
+                            "Pilih kategori lain untuk melihat daftar pinjamanmu.",
+                        action: OutlinedButton(
+                          onPressed: () =>
+                              setState(() => _filter = _LoanStatusFilter.all),
+                          child: const Text("Tampilkan semua"),
+                        ),
+                      ),
+                    if (visibleOverdue.isNotEmpty) ...[
                       SectionLabel(
                         label: "Perlu perhatian",
-                        trailing: "${overdue.length}",
+                        trailing: "${visibleOverdue.length}",
                       ),
                       const SizedBox(height: 12),
-                      for (final loan in overdue) ...[
+                      for (final loan in visibleOverdue) ...[
                         _LoanCard(
                           loan: loan,
                           index: counter++,
@@ -334,14 +429,14 @@ class MyLoansTab extends StatelessWidget {
                         const SizedBox(height: 12),
                       ],
                     ],
-                    if (onTime.isNotEmpty) ...[
-                      if (overdue.isNotEmpty) const SizedBox(height: 10),
+                    if (visibleOnTime.isNotEmpty) ...[
+                      if (visibleOverdue.isNotEmpty) const SizedBox(height: 10),
                       SectionLabel(
                         label: "Sedang dibaca",
-                        trailing: "${onTime.length}",
+                        trailing: "${visibleOnTime.length}",
                       ),
                       const SizedBox(height: 12),
-                      for (final loan in onTime) ...[
+                      for (final loan in visibleOnTime) ...[
                         _LoanCard(
                           loan: loan,
                           index: counter++,
@@ -354,15 +449,15 @@ class MyLoansTab extends StatelessWidget {
                         const SizedBox(height: 12),
                       ],
                     ],
-                    if (returned.isNotEmpty) ...[
-                      if (overdue.isNotEmpty || onTime.isNotEmpty)
+                    if (visibleReturned.isNotEmpty) ...[
+                      if (visibleOverdue.isNotEmpty || visibleOnTime.isNotEmpty)
                         const SizedBox(height: 10),
                       SectionLabel(
                         label: "Riwayat",
-                        trailing: "${returned.length}",
+                        trailing: "${visibleReturned.length}",
                       ),
                       const SizedBox(height: 12),
-                      for (final loan in returned) ...[
+                      for (final loan in visibleReturned) ...[
                         _LoanCard(
                           loan: loan,
                           index: counter++,
