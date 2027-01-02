@@ -155,7 +155,22 @@ class MyLoansTab extends StatefulWidget {
 }
 
 class _MyLoansTabState extends State<MyLoansTab> {
+  final _searchController = TextEditingController();
   _LoanStatusFilter _filter = _LoanStatusFilter.all;
+  String _query = "";
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matchesQuery(Loan loan) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return loan.bookTitle.toLowerCase().contains(q) ||
+        loan.bookAuthor.toLowerCase().contains(q);
+  }
 
   List<Loan> get loans => widget.loans;
   bool get isLoading => widget.isLoading;
@@ -332,9 +347,15 @@ class _MyLoansTabState extends State<MyLoansTab> {
           _filter == _LoanStatusFilter.active;
       final showReturned = _filter == _LoanStatusFilter.all ||
           _filter == _LoanStatusFilter.returned;
-      final visibleOverdue = showOverdue ? overdue : const <Loan>[];
-      final visibleOnTime = showOnTime ? onTime : const <Loan>[];
-      final visibleReturned = showReturned ? returned : const <Loan>[];
+      final visibleOverdue = showOverdue
+          ? overdue.where(_matchesQuery).toList()
+          : const <Loan>[];
+      final visibleOnTime = showOnTime
+          ? onTime.where(_matchesQuery).toList()
+          : const <Loan>[];
+      final visibleReturned = showReturned
+          ? returned.where(_matchesQuery).toList()
+          : const <Loan>[];
       final hasVisible = visibleOverdue.isNotEmpty ||
           visibleOnTime.isNotEmpty ||
           visibleReturned.isNotEmpty;
@@ -359,6 +380,26 @@ class _MyLoansTabState extends State<MyLoansTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: "Cari judul atau penulis pinjaman…",
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: "Hapus pencarian",
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = "");
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
@@ -403,14 +444,28 @@ class _MyLoansTabState extends State<MyLoansTab> {
                     const SizedBox(height: 16),
                     if (!hasVisible)
                       StatePanel(
-                        icon: Icons.filter_list_off,
-                        title: "Tidak ada pinjaman di kategori ini",
-                        message:
-                            "Pilih kategori lain untuk melihat daftar pinjamanmu.",
+                        icon: _query.trim().isNotEmpty
+                            ? Icons.search_off_outlined
+                            : Icons.filter_list_off,
+                        title: _query.trim().isNotEmpty
+                            ? "Tidak ada pinjaman yang cocok"
+                            : "Tidak ada pinjaman di kategori ini",
+                        message: _query.trim().isNotEmpty
+                            ? 'Tidak ditemukan hasil untuk "${_query.trim()}".'
+                            : "Pilih kategori lain untuk melihat daftar pinjamanmu.",
                         action: OutlinedButton(
-                          onPressed: () =>
-                              setState(() => _filter = _LoanStatusFilter.all),
-                          child: const Text("Tampilkan semua"),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _query = "";
+                              _filter = _LoanStatusFilter.all;
+                            });
+                          },
+                          child: Text(
+                            _query.trim().isNotEmpty
+                                ? "Reset pencarian"
+                                : "Tampilkan semua",
+                          ),
                         ),
                       ),
                     if (visibleOverdue.isNotEmpty) ...[
